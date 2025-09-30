@@ -6,6 +6,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.entity import DeviceInfo
 
 from .const import DOMAIN
 
@@ -45,6 +46,16 @@ class ZenongWaterSensorBase(CoordinatorEntity, SensorEntity):
         self._attr_available = False  # 初始状态为不可用
 
     @property
+    def device_info(self) -> DeviceInfo:
+        """返回设备信息 - 让所有传感器关联到同一个设备"""
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._config_entry.entry_id)},  # 使用配置条目ID作为设备标识符
+            manufacturer="北辰",
+            name="物联网水表",  # 设备名称
+            model="LXSY-15",
+        )
+
+    @property
     def available(self):
         """返回实体是否可用"""
         return self.coordinator.last_update_success if self.coordinator else False
@@ -54,6 +65,8 @@ class ZenongWaterSensorBase(CoordinatorEntity, SensorEntity):
         await super().async_added_to_hass()
         # 初始状态设置为协调器的状态
         self._attr_available = self.coordinator.last_update_success if self.coordinator else False
+
+# 以下所有传感器类保持不变，因为它们继承自基类，会自动获得device_info属性
 
 class ZenongWaterBalanceSensor(ZenongWaterSensorBase):
     """账户余额传感器"""
@@ -226,6 +239,7 @@ class ZenongWaterLastYearFeeSensor(ZenongWaterSensorBase):
         if self.coordinator.data:
             return self.coordinator.data.get("last_year_fee", 0)
         return 0
+
 class ZenongWaterDailyUsageSensor(ZenongWaterSensorBase):
     """日用水量传感器"""
     
