@@ -88,8 +88,7 @@
            ├── config_flow.py
            ├── const.py
            ├── manifest.json
-           ├── sensor.py
-           └── translations/ (如果有的话)
+           └── sensor.py
    ```
 3. 重启 Home Assistant：
    · 重启 Home Assistant 以加载新的自定义集成
