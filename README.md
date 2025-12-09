@@ -1,6 +1,6 @@
 泽农供水 (Zenong Water) Home Assistant 集成
 
-这是一个为常德泽农供水系统设计的 Home Assistant 自定义集成，可以方便地在 Home Assistant 中监控您的水费、用水量等信息。
+这是一个为东至泽农供水系统设计的 Home Assistant 自定义集成，可以方便地在 Home Assistant 中监控您的水费、用水量等信息。
 
 功能特性
 
