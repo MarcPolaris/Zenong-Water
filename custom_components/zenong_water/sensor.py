@@ -228,23 +228,30 @@ class _ZenongWaterLastYearBase(ZenongWaterSensorBase):
 
         水厂接口支持回溯查询，这里把去年 12 个月全部列出；某个月确实
         取不到值时该项为 None，不会用 0 顶替。
+
+        「逐月」是一条压缩成一行的全年速览，放在最前面：属性一多，
+        更多信息弹窗里后面的项要滚动才能看到，这一条保证一眼能看全。
         """
         data = self.coordinator.data or {}
         year = data.get("last_year_label")
         monthly = data.get(self._monthly_key) or {}
 
+        month_items = []
+        for month in range(1, 13):
+            value = monthly.get(f"{year}-{month:02d}") if year else None
+            month_items.append((month, value))
+
         attrs = {}
         if year:
             attrs["年份"] = str(year)
+        attrs["逐月"] = "  ".join(
+            f"{month}月 —" if value is None else f"{month}月 {value:.2f}"
+            for month, value in month_items
+        )
         attrs["数据完整度"] = f"{len(monthly)}/12 个月"
 
-        for month in range(1, 13):
-            if not year:
-                attrs[f"{month}月"] = None
-                continue
-            key = f"{year}-{month:02d}"
-            value = monthly.get(key)
-            label = f"{year}年{month}月"
+        for month, value in month_items:
+            label = f"{year}年{month}月" if year else f"{month}月"
             if value is None:
                 attrs[label] = None
             elif self._unit_suffix:
