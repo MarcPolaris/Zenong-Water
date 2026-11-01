@@ -1,6 +1,21 @@
 # 更新日志
 
-版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.0.0`。
+版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.1.0`。
+
+## 2.1.0 — 2026-11-01
+
+### 修复
+- 删除 `totalwater` 兜底：该字段实为「上月用量」，不是累计值，误用会污染长期统计。
+- 核心数据缺失时 `raise UpdateFailed`，不再静默返回 0（否则 HA 会记下假的 0）。
+- `async_timeout` → `asyncio.timeout`；`timeout=int` → `aiohttp.ClientTimeout`
+  （aiohttp 3.10+ 传数字会直接报错）。
+- 删除重复的 url5 请求。
+
+### 重构
+- 抽出 `_sorted_records()` / `_latest_record()` / `_to_float()` / `_record_date()` 统一解析。
+- 轮询间隔改为读 `entry.options`（默认 4 小时，可在集成「配置」里改）。
+- `config_flow.py` 去掉 `self.config_entry = ...`（HA 2024+ 里是只读属性）。
+- `manifest.json` 去掉 `requirements: aiohttp`（内置），加 `integration_type: hub`。
 
 ## 2.0.0 — 2026-11-01
 

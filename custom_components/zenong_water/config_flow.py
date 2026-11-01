@@ -46,23 +46,23 @@ class ZenongWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return ZenongWaterOptionsFlowHandler(config_entry)
 
 class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlow):
-    """处理泽农供水选项流的类 - 使用新的推荐命名"""
-    
-    def __init__(self, config_entry: config_entries.ConfigEntry):
-        """初始化"""
-        self.config_entry = config_entry
+    """处理泽农供水选项流。
+
+    注意：新版 HA 里 OptionsFlow.config_entry 是只读属性，
+    不要再在 __init__ 里赋值，否则打开“配置”会直接报错。
+    """
 
     async def async_step_init(self, user_input=None):
-        """管理选项"""
+        """管理选项：轮询间隔"""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
-            
+
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
                 vol.Optional(
                     "update_interval",
-                    default=self.config_entry.options.get("update_interval", 24)
-                ): int,
-            })
+                    default=self.config_entry.options.get("update_interval", 4),
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
+            }),
         )

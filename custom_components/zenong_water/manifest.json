@@ -1,1 +1,12 @@
-{"domain":"zenong_water","documentation":"https://github.com/MarcPolaris/zenong_water","name":"泽农供水","requirements":["aiohttp"],"config_flow":true,"codeowners":["@MarcPolaris"],"version":"2.0.0","dependencies":[],"iot_class":"cloud_polling","logo":"assets/logo.png"}
+{
+  "domain": "zenong_water",
+  "name": "泽农供水",
+  "version": "2.1.0",
+  "documentation": "https://github.com/MarcPolaris/zenong_water",
+  "issue_tracker": "https://github.com/MarcPolaris/zenong_water/issues",
+  "codeowners": ["@MarcPolaris"],
+  "config_flow": true,
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "dependencies": []
+}

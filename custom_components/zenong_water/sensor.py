@@ -51,7 +51,6 @@ class ZenongWaterSensorBase(CoordinatorEntity, SensorEntity):
         super().__init__(coordinator)
         self._config_entry = config_entry
         self._account = account
-        self._attr_available = False  # 初始状态为不可用
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -92,8 +91,8 @@ class ZenongWaterBalanceSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回当前余额"""
         if self.coordinator.data:
-            return self.coordinator.data.get("balance", 0)
-        return 0
+            return self.coordinator.data.get("balance")
+        return None
 
 class ZenongWaterTotalUsageSensor(ZenongWaterSensorBase):
     """总用水量传感器"""
@@ -112,8 +111,8 @@ class ZenongWaterTotalUsageSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回总用水量"""
         if self.coordinator.data:
-            return self.coordinator.data.get("total_usage", 0)
-        return 0
+            return self.coordinator.data.get("total_usage")
+        return None
 
 class ZenongWaterPayableAmountSensor(ZenongWaterSensorBase):
     """应缴金额传感器"""
@@ -131,8 +130,8 @@ class ZenongWaterPayableAmountSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回应缴金额"""
         if self.coordinator.data:
-            return self.coordinator.data.get("payable_amount", 0)
-        return 0
+            return self.coordinator.data.get("payable_amount")
+        return None
 
 class ZenongWaterLastMonthUsageSensor(ZenongWaterSensorBase):
     """上月用水量传感器"""
@@ -150,8 +149,8 @@ class ZenongWaterLastMonthUsageSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回上月用水量"""
         if self.coordinator.data:
-            return self.coordinator.data.get("last_month_usage", 0)
-        return 0
+            return self.coordinator.data.get("last_month_usage")
+        return None
 
 class ZenongWaterLastMonthFeeSensor(ZenongWaterSensorBase):
     """上月水费传感器"""
@@ -169,8 +168,8 @@ class ZenongWaterLastMonthFeeSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回上月水费"""
         if self.coordinator.data:
-            return self.coordinator.data.get("last_month_fee", 0)
-        return 0
+            return self.coordinator.data.get("last_month_fee")
+        return None
 
 class ZenongWaterCurrentYearUsageSensor(ZenongWaterSensorBase):
     """年度用水量传感器"""
@@ -188,8 +187,8 @@ class ZenongWaterCurrentYearUsageSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回本年度用水量"""
         if self.coordinator.data:
-            return self.coordinator.data.get("current_year_usage", 0)
-        return 0
+            return self.coordinator.data.get("current_year_usage")
+        return None
 
 class ZenongWaterCurrentYearFeeSensor(ZenongWaterSensorBase):
     """年度水费传感器"""
@@ -207,16 +206,16 @@ class ZenongWaterCurrentYearFeeSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回本年度水费"""
         if self.coordinator.data:
-            return self.coordinator.data.get("current_year_fee", 0)
-        return 0
+            return self.coordinator.data.get("current_year_fee")
+        return None
 
 class ZenongWaterLastYearUsageSensor(ZenongWaterSensorBase):
-    """去年总水量传感器"""
+    """去年窗口内水量传感器（受接口 12 个月窗口限制，非全年合计）"""
     
     def __init__(self, coordinator, config_entry, account):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
-        self._attr_name = "去年总水量"
+        self._attr_name = "去年窗口内水量（不完整）"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_icon = "mdi:water"
@@ -224,18 +223,31 @@ class ZenongWaterLastYearUsageSensor(ZenongWaterSensorBase):
     
     @property
     def native_value(self):
-        """返回去年总水量"""
+        """返回去年窗口内水量"""
         if self.coordinator.data:
-            return self.coordinator.data.get("last_year_usage", 0)
-        return 0
+            return self.coordinator.data.get("last_year_usage")
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """如实说明这个数字为什么不等于去年全年。"""
+        months = []
+        if self.coordinator.data:
+            months = self.coordinator.data.get("last_year_months") or []
+        return {
+            "说明": "水厂接口只保留最近 12 个月且滚动覆盖，此值仅含窗口内仍在的去年月份，不是全年合计。",
+            "包含月份": "、".join(months) if months else "无",
+            "月份数": len(months),
+        }
+
 
 class ZenongWaterLastYearFeeSensor(ZenongWaterSensorBase):
-    """去年总水费传感器"""
+    """去年窗口内水费传感器（受接口 12 个月窗口限制，非全年合计）"""
     
     def __init__(self, coordinator, config_entry, account):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
-        self._attr_name = "去年总水费"
+        self._attr_name = "去年窗口内水费（不完整）"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         self._attr_icon = "mdi:cash"
@@ -243,10 +255,23 @@ class ZenongWaterLastYearFeeSensor(ZenongWaterSensorBase):
     
     @property
     def native_value(self):
-        """返回去年总水费"""
+        """返回去年窗口内水费"""
         if self.coordinator.data:
-            return self.coordinator.data.get("last_year_fee", 0)
-        return 0
+            return self.coordinator.data.get("last_year_fee")
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """如实说明这个数字为什么不等于去年全年。"""
+        months = []
+        if self.coordinator.data:
+            months = self.coordinator.data.get("last_year_months") or []
+        return {
+            "说明": "水厂接口只保留最近 12 个月且滚动覆盖，此值仅含窗口内仍在的去年月份，不是全年合计。",
+            "包含月份": "、".join(months) if months else "无",
+            "月份数": len(months),
+        }
+
 
 class ZenongWaterDailyUsageSensor(ZenongWaterSensorBase):
     """日用水量传感器"""
@@ -266,7 +291,7 @@ class ZenongWaterDailyUsageSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回日用水量"""
         if self.coordinator.data:
-            return self.coordinator.data.get("daily_usage", 0)
+            return self.coordinator.data.get("daily_usage")
         return None
 
     @property
@@ -334,8 +359,8 @@ class ZenongWaterCurrentMeterReadingSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回本次抄表读数"""
         if self.coordinator.data:
-            return self.coordinator.data.get("current_meter_reading", 0)
-        return 0
+            return self.coordinator.data.get("current_meter_reading")
+        return None
 
 class ZenongWaterCurrentMeterDateSensor(ZenongWaterSensorBase):
     """本次抄表日期传感器"""
@@ -379,8 +404,8 @@ class ZenongWaterLastMeterReadingSensor(ZenongWaterSensorBase):
     def native_value(self):
         """返回上次抄表读数"""
         if self.coordinator.data:
-            return self.coordinator.data.get("last_meter_reading", 0)
-        return 0
+            return self.coordinator.data.get("last_meter_reading")
+        return None
 
 class ZenongWaterLastMeterDateSensor(ZenongWaterSensorBase):
     """上次抄表日期传感器"""

@@ -1,46 +1,104 @@
 import logging
 import asyncio
 import aiohttp
-import async_timeout
 from datetime import timedelta, datetime
-import voluptuous as vol
 import json
-from urllib.parse import urlencode
-import re
 
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
+# 单个请求的超时时间（aiohttp 3.10+ 必须传 ClientTimeout，不能传数字）
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+SLOW_REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=60)
+
+
+def _sorted_records(payload):
+    """把接口返回的 body 按时间升序排好；无效数据一律返回空列表。"""
+    if not isinstance(payload, dict):
+        return []
+    if payload.get("head", {}).get("result") != "true":
+        return []
+    body = payload.get("body")
+    if not isinstance(body, list):
+        return []
+    parsed = []
+    for item in body:
+        if not isinstance(item, dict):
+            continue
+        try:
+            ts = datetime.strptime(str(item.get("time", "")), "%Y-%m-%d %H:%M:%S")
+        except (TypeError, ValueError):
+            continue
+        parsed.append((ts, item))
+    parsed.sort(key=lambda x: x[0])
+    return [item for _, item in parsed]
+
+
+def _latest_record(payload):
+    """取时间最新的一条记录，没有则返回 None。"""
+    records = _sorted_records(payload)
+    return records[-1] if records else None
+
+
+def _to_float(value):
+    """把 "1,234.5" 这类字符串转成 float；失败返回 None。"""
+    if value is None:
+        return None
+    try:
+        return float(str(value).replace(",", "").replace("，", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _record_date(item):
+    """从记录的 time 字段取出 YYYY-MM-DD。"""
+    raw = str(item.get("time", "")) if item else ""
+    return raw.split(" ")[0] if raw else None
+
+# 默认轮询间隔（小时）。可在集成“配置”里改，1~24 小时。
+DEFAULT_UPDATE_INTERVAL_HOURS = 4
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     """通过配置条目设置集成"""
     account = entry.data["account"]
     autoaccount = entry.data["autoaccount"]
-    
+
+    # 读取用户在“配置”里设置的间隔；读不到就用默认值
+    try:
+        interval_hours = max(1, int(entry.options.get("update_interval", DEFAULT_UPDATE_INTERVAL_HOURS)))
+    except (TypeError, ValueError):
+        interval_hours = DEFAULT_UPDATE_INTERVAL_HOURS
+
     # 创建数据协调器
-    coordinator = ZenongWaterDataCoordinator(hass, account, autoaccount)
-    
+    coordinator = ZenongWaterDataCoordinator(hass, account, autoaccount, interval_hours)
+
     # 存储协调器
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = coordinator
-    
+
     # 设置平台
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
-    
-    # 延迟刷新数据，避免阻塞启动过程
-    async def delayed_refresh():
-        await asyncio.sleep(10)  # 延迟10秒后刷新
-        await coordinator.async_refresh()
-    
-    hass.async_create_task(delayed_refresh())
-    
+
+    # 首次刷新放后台，只刷一次（之前这里和 async_add_entities(..., True) 会各刷一次）
+    entry.async_create_background_task(
+        hass, coordinator.async_refresh(), f"{DOMAIN}_first_refresh"
+    )
+
+    # 修改选项后自动重载，否则新间隔不会生效
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+
     return True
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry):
+    """选项变更后重载集成"""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
     """卸载配置条目"""
@@ -53,21 +111,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
 class ZenongWaterDataCoordinator(DataUpdateCoordinator):
     """协调数据更新的类"""
 
-    def __init__(self, hass, account, autoaccount):
+    def __init__(self, hass, account, autoaccount, interval_hours=DEFAULT_UPDATE_INTERVAL_HOURS):
         """初始化"""
         super().__init__(
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(hours=24),  # 24小时更新一次
+            update_interval=timedelta(hours=interval_hours),
         )
         self._account = account
         self._autoaccount = autoaccount
         self.data = {}
-        # 添加日用水量更新时间的跟踪
-        self._last_daily_update = None
-        # 添加总用水量更新时间的跟踪
-        self._last_total_update = None
 
     async def _async_update_data(self):
         """从API获取数据"""
@@ -87,20 +141,19 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
         
         try:
             # 为每个请求单独设置超时，并适当延长总超时时间
-            async with async_timeout.timeout(120):  # 总超时延长至120秒
+            async with asyncio.timeout(120):  # 总超时 120 秒
                 user_data = {}
                 usage_data = {}
                 billing_data = {}
                 daily_usage_data = {}
-                total_usage_data = {}
-                meter_reading_data = {}  # 新增：抄表数据
+                meter_reading_data = {}
                 
                 # 获取用户基本信息
                 try:
                     url1 = "http://adowater.com/ewisdom/dongzhi/getUserByAccount"
                     data1 = {"account": self._account}
                     _LOGGER.debug("请求用户信息URL: %s, 数据: %s", url1, data1)
-                    async with session.post(url1, headers=headers, data=data1, timeout=30) as response:
+                    async with session.post(url1, headers=headers, data=data1, timeout=REQUEST_TIMEOUT) as response:
                         response_text = await response.text()
                         _LOGGER.debug("用户信息API响应状态: %s", response.status)
                         _LOGGER.debug("用户信息API响应文本: %s", response_text)
@@ -124,7 +177,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     url2 = "http://adowater.com/ewisdom/dongzhi/waterAnalyzeData"
                     data2 = {"autoaccount": self._autoaccount}
                     _LOGGER.debug("请求用水分析URL: %s, 数据: %s", url2, data2)
-                    async with session.post(url2, headers=headers, data=data2, timeout=60) as response:  # 超时时间延长至60秒
+                    async with session.post(url2, headers=headers, data=data2, timeout=SLOW_REQUEST_TIMEOUT) as response:
                         response_text = await response.text()
                         _LOGGER.debug("用水分析API响应状态: %s", response.status)
                         _LOGGER.debug("用水分析API响应文本: %s", response_text)
@@ -152,7 +205,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                         "current": "1"
                     }
                     _LOGGER.debug("请求账单数据URL: %s, 数据: %s", url3, data3)
-                    async with session.post(url3, headers=headers, data=data3, timeout=30) as response:
+                    async with session.post(url3, headers=headers, data=data3, timeout=REQUEST_TIMEOUT) as response:
                         response_text = await response.text()
                         _LOGGER.debug("账单数据API响应状态: %s", response.status)
                         _LOGGER.debug("账单数据API响应文本: %s", response_text)
@@ -171,245 +224,104 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     _LOGGER.error("解析账单数据时出错: %s", err)
                     billing_data = {"body": {"records": []}}
                 
-                # 获取日用水量数据 - 只在上午6点后更新
-                current_time = datetime.now()
-                should_update_daily = (
-                    self._last_daily_update is None or
-                    self._last_daily_update.date() < current_time.date() or
-                    (current_time.hour >= 6 and self._last_daily_update.date() == current_time.date() and 
-                     self._last_daily_update.hour < 6)
-                )
-                
-                daily_usage = 0
-                daily_usage_date = None  # 新增：日用水量日期
-                total_usage = 0  # 初始化总用水量
-                if should_update_daily:
+                today = dt_util.now().strftime("%Y-%m-%d")
+
+                # 从用户信息里取 electronno，后面的日用量/抄表接口都要用
+                electronno = ""
+                if isinstance(user_data.get("body"), dict):
+                    electronno = user_data["body"].get("electronno") or ""
+
+                # 取不到时一律用 None。
+                # 绝对不能拿 0 或 totalwater 之类的别字段顶替 —— 之前正是
+                # "失败就返回 0" 让统计在 0 与真实读数之间反复跳变，
+                # 把长期统计污染成了单月一万多 m³。
+                daily_usage = None
+                daily_usage_date = None
+
+                if electronno:
+                    # 日用水量：最近 7 天，取时间最新的一条
                     try:
-                        # 从用户信息中提取electronno
-                        electronno = ""
-                        if user_data and isinstance(user_data, dict) and user_data.get("head", {}).get("result") == "true":
-                            body = user_data.get("body", {})
-                            electronno = body.get("electronno", "")
-                        
-                        if electronno:
-                            # 获取日用水量 - 添加时间参数（最近7天）
-                            end_date = datetime.now().strftime("%Y-%m-%d")
-                            start_date = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
-                            
-                            url4 = "http://adowater.com/ewisdom/dongzhi/meterDosageRecord"
-                            data4 = {
-                                "electronno": electronno,
-                                "starttime": start_date,
-                                "endtime": end_date,
-                                "type": "1"
-                            }
-                            _LOGGER.debug("请求日用水量URL: %s, 数据: %s", url4, data4)
-                            async with session.post(url4, headers=headers, data=data4, timeout=30) as response:
-                                response_text = await response.text()
-                                _LOGGER.debug("日用水量API响应状态: %s", response.status)
-                                _LOGGER.debug("日用水量API响应文本: %s", response_text)
-                                
-                                # 尝试解析JSON
-                                try:
-                                    daily_usage_data = json.loads(response_text)
-                                    _LOGGER.debug("日用水量API解析成功: %s", daily_usage_data)
-                                    
-                                    if (daily_usage_data and isinstance(daily_usage_data, dict) and 
-                                        daily_usage_data.get("head", {}).get("result") == "true"):
-                                        body = daily_usage_data.get("body", [])
-                                        if body:
-                                            # 按时间排序，获取最新的记录
-                                            sorted_body = sorted(body, key=lambda x: x.get('time', ''))
-                                            latest_record = sorted_body[-1] if sorted_body else {}
-                                            daily_usage = float(latest_record.get('value', 0))
-                                            
-                                            # 新增：提取日用水量日期
-                                            daily_usage_time = latest_record.get('time', '')
-                                            if daily_usage_time:
-                                                try:
-                                                    # 解析完整时间戳，然后格式化为仅日期
-                                                    dt = datetime.strptime(daily_usage_time, "%Y-%m-%d %H:%M:%S")
-                                                    daily_usage_date = dt.strftime("%Y-%m-%d")
-                                                    _LOGGER.debug("日用水量日期: %s, 用水量: %s", daily_usage_date, daily_usage)
-                                                except ValueError:
-                                                    _LOGGER.error("解析日用水量日期时出错: %s", daily_usage_time)
-                                                    daily_usage_date = daily_usage_time.split(' ')[0]  # 简单分割获取日期部分
-                                            else:
-                                                _LOGGER.debug("未找到日用水量日期")
-                                except json.JSONDecodeError:
-                                    _LOGGER.error("日用水量API响应不是有效的JSON: %s", response_text)
-                                    daily_usage_data = {}
-                            
-                            # 获取总用水量 - 使用新的API接口
-                            # 设置时间范围为最近一个月，确保能获取到足够的数据
-                            end_date_total = datetime.now().strftime("%Y-%m-%d")
-                            start_date_total = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-                            
-                            url5 = "http://adowater.com/ewisdom/dongzhi/meterReadingRecord"
-                            data5 = {
-                                "electronno": electronno,
-                                "starttime": start_date_total,
-                                "endtime": end_date_total,
-                                "type": "1"
-                            }
-                            _LOGGER.debug("请求总用水量URL: %s, 数据: %s", url5, data5)
-                            async with session.post(url5, headers=headers, data=data5, timeout=30) as response:
-                                response_text = await response.text()
-                                _LOGGER.debug("总用水量API响应状态: %s", response.status)
-                                _LOGGER.debug("总用水量API响应文本: %s", response_text)
-                                
-                                # 尝试解析JSON
-                                try:
-                                    total_usage_data = json.loads(response_text)
-                                    _LOGGER.debug("总用水量API解析成功: %s", total_usage_data)
-                                    
-                                    if (total_usage_data and isinstance(total_usage_data, dict) and 
-                                        total_usage_data.get("head", {}).get("result") == "true"):
-                                        body = total_usage_data.get("body", [])
-                                        if body:
-                                            # 按时间排序，获取最新的记录
-                                            sorted_body = sorted(body, key=lambda x: x.get('time', ''))
-                                            latest_record = sorted_body[-1] if sorted_body else {}
-                                            total_usage = float(latest_record.get('value', 0))
-                                            _LOGGER.debug("最新总用水量记录: %s, 用水量: %s", latest_record.get('time'), total_usage)
-                                except json.JSONDecodeError:
-                                    _LOGGER.error("总用水量API响应不是有效的JSON: %s", response_text)
-                                    total_usage_data = {}
-                            
-                            # 更新最后更新时间
-                            self._last_daily_update = current_time
-                        else:
-                            _LOGGER.warning("无法获取electronno，跳过日用水量和总用水量更新")
-                    except (asyncio.TimeoutError, aiohttp.ClientError) as err:
-                        _LOGGER.warning("获取日用水量或总用水量数据失败: %s", err)
-                    except Exception as err:
-                        _LOGGER.error("解析日用水量或总用水量数据时出错: %s", err)
+                        url4 = "http://adowater.com/ewisdom/dongzhi/meterDosageRecord"
+                        data4 = {
+                            "electronno": electronno,
+                            "starttime": (dt_util.now() - timedelta(days=7)).strftime("%Y-%m-%d"),
+                            "endtime": today,
+                            "type": "1",
+                        }
+                        _LOGGER.debug("请求日用水量: %s 参数: %s", url4, data4)
+                        async with session.post(
+                            url4, headers=headers, data=data4, timeout=REQUEST_TIMEOUT
+                        ) as response:
+                            response_text = await response.text()
+                            _LOGGER.debug("日用水量响应: %s", response_text)
+                            latest = _latest_record(json.loads(response_text))
+                            if latest is not None:
+                                daily_usage = _to_float(latest.get("value"))
+                                daily_usage_date = _record_date(latest)
+                                _LOGGER.debug("日用水量: %s @ %s", daily_usage, daily_usage_date)
+                    except json.JSONDecodeError as err:
+                        _LOGGER.warning("日用水量返回不是有效 JSON: %s", err)
+                    except (TimeoutError, aiohttp.ClientError) as err:
+                        _LOGGER.warning("获取日用水量失败: %s", err)
                 else:
-                    _LOGGER.debug("未到日用水量和总用水量更新时间，使用之前的数据")
-                    daily_usage = self.data.get("daily_usage", 0)
-                    daily_usage_date = self.data.get("daily_usage_date")  # 使用之前的日用水量日期
-                    total_usage = self.data.get("total_usage", 0)  # 使用之前的总用水量数据
-                
-                # 新增：获取抄表数据（独立于日用水量更新）
+                    _LOGGER.warning("未取到 electronno，跳过日用水量查询")
+
+                # 抄表读数：最近 30 天，取最新两条
                 current_meter_date = None
-                current_meter_reading = 0
+                current_meter_reading = None
                 last_meter_date = None
-                last_meter_reading = 0
-                
-                try:
-                    # 从用户信息中提取electronno（如果之前没有获取到）
-                    electronno = ""
-                    if user_data and isinstance(user_data, dict) and user_data.get("head", {}).get("result") == "true":
-                        body = user_data.get("body", {})
-                        electronno = body.get("electronno", "")
-                    
-                    if electronno:
-                        # 设置时间范围为最近一个月，确保能获取到足够的数据
-                        end_date_meter = datetime.now().strftime("%Y-%m-%d")
-                        start_date_meter = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-                        
+                last_meter_reading = None
+
+                if electronno:
+                    try:
                         url6 = "http://adowater.com/ewisdom/dongzhi/meterReadingRecord"
                         data6 = {
                             "electronno": electronno,
-                            "starttime": start_date_meter,
-                            "endtime": end_date_meter,
-                            "type": "1"
+                            "starttime": (dt_util.now() - timedelta(days=30)).strftime("%Y-%m-%d"),
+                            "endtime": today,
+                            "type": "1",
                         }
-                        _LOGGER.debug("请求抄表数据URL: %s, 数据: %s", url6, data6)
-                        async with session.post(url6, headers=headers, data=data6, timeout=30) as response:
+                        _LOGGER.debug("请求抄表读数: %s 参数: %s", url6, data6)
+                        async with session.post(
+                            url6, headers=headers, data=data6, timeout=REQUEST_TIMEOUT
+                        ) as response:
                             response_text = await response.text()
-                            _LOGGER.debug("抄表数据API响应状态: %s", response.status)
-                            _LOGGER.debug("抄表数据API响应文本: %s", response_text)
-                            
-                            # 尝试解析JSON
-                            try:
-                                meter_reading_data = json.loads(response_text)
-                                _LOGGER.debug("抄表数据API解析成功: %s", meter_reading_data)
-                                
-                                if (meter_reading_data and isinstance(meter_reading_data, dict) and 
-                                    meter_reading_data.get("head", {}).get("result") == "true"):
-                                    body = meter_reading_data.get("body", [])
-                                    if body:
-                                        # 按时间排序，获取最新的记录
-                                        sorted_body = sorted(body, key=lambda x: x.get('time', ''))
-                                        
-                                        # 本次抄表数据（最新的一条）
-                                        current_record = sorted_body[-1] if sorted_body else {}
-                                        current_meter_reading = float(current_record.get('value', 0))
-                                        current_meter_time = current_record.get('time', '')
-                                        
-                                        # 将完整时间戳转换为仅日期格式
-                                        if current_meter_time:
-                                            try:
-                                                # 解析完整时间戳，然后格式化为仅日期
-                                                dt = datetime.strptime(current_meter_time, "%Y-%m-%d %H:%M:%S")
-                                                current_meter_date = dt.strftime("%Y-%m-%d")
-                                                _LOGGER.debug("本次抄表日期: %s, 读数: %s", current_meter_date, current_meter_reading)
-                                            except ValueError:
-                                                _LOGGER.error("解析本次抄表日期时出错: %s", current_meter_time)
-                                                current_meter_date = current_meter_time.split(' ')[0]  # 简单分割获取日期部分
-                                        
-                                        # 上次抄表数据（倒数第二条）
-                                        if len(sorted_body) >= 2:
-                                            last_record = sorted_body[-2] if len(sorted_body) >= 2 else {}
-                                            last_meter_reading = float(last_record.get('value', 0))
-                                            last_meter_time = last_record.get('time', '')
-                                            
-                                            if last_meter_time:
-                                                try:
-                                                    # 解析完整时间戳，然后格式化为仅日期
-                                                    dt = datetime.strptime(last_meter_time, "%Y-%m-%d %H:%M:%S")
-                                                    last_meter_date = dt.strftime("%Y-%m-%d")
-                                                    _LOGGER.debug("上次抄表日期: %s, 读数: %s", last_meter_date, last_meter_reading)
-                                                except ValueError:
-                                                    _LOGGER.error("解析上次抄表日期时出错: %s", last_meter_time)
-                                                    last_meter_date = last_meter_time.split(' ')[0]  # 简单分割获取日期部分
-                                        else:
-                                            _LOGGER.debug("只有一条抄表记录，无法获取上次抄表数据")
-                            except json.JSONDecodeError:
-                                _LOGGER.error("抄表数据API响应不是有效的JSON: %s", response_text)
-                                meter_reading_data = {}
-                except (asyncio.TimeoutError, aiohttp.ClientError) as err:
-                    _LOGGER.warning("获取抄表数据失败: %s", err)
-                    meter_reading_data = {}
-                except Exception as err:
-                    _LOGGER.error("解析抄表数据时出错: %s", err)
-                    meter_reading_data = {}
-                
+                            _LOGGER.debug("抄表读数响应: %s", response_text)
+                            records = _sorted_records(json.loads(response_text))
+                            if records:
+                                current = records[-1]
+                                current_meter_reading = _to_float(current.get("value"))
+                                current_meter_date = _record_date(current)
+                                if len(records) >= 2:
+                                    previous = records[-2]
+                                    last_meter_reading = _to_float(previous.get("value"))
+                                    last_meter_date = _record_date(previous)
+                                _LOGGER.debug(
+                                    "抄表: 本次 %s @ %s / 上次 %s @ %s",
+                                    current_meter_reading,
+                                    current_meter_date,
+                                    last_meter_reading,
+                                    last_meter_date,
+                                )
+                    except json.JSONDecodeError as err:
+                        _LOGGER.warning("抄表读数返回不是有效 JSON: %s", err)
+                    except (TimeoutError, aiohttp.ClientError) as err:
+                        _LOGGER.warning("获取抄表读数失败: %s", err)
+
                 # 处理数据 - 添加更详细的日志
                 _LOGGER.debug("开始处理API响应数据")
                 
+                # 账户信息是后续一切数据的基础：拿不到就直接判定整轮失败，
+                # 让实体变「不可用」，而不是显示一个假的 0 元余额。
+                body = user_data.get("body")
+                if not isinstance(body, dict) or not body:
+                    raise UpdateFailed("泽农供水接口未返回账户数据")
+
                 # 提取用户信息
-                balance = 0
-                payable_amount = 0  # 初始化应缴金额
-                
-                # 如果总用水量没有从新API获取到，则尝试从用户信息API获取（作为备用）
-                if total_usage == 0:
-                    if user_data and isinstance(user_data, dict) and user_data.get("head", {}).get("result") == "true":
-                        body = user_data.get("body", {})
-                        try:
-                            total_usage = float(body.get("totalwater", 0))
-                            _LOGGER.debug("从用户信息API找到总用水量: %s", total_usage)
-                        except (ValueError, TypeError):
-                            _LOGGER.error("解析总用水量时出错: %s", body.get("totalwater"))
-                            total_usage = 0
-                
-                if user_data and isinstance(user_data, dict) and user_data.get("head", {}).get("result") == "true":
-                    body = user_data.get("body", {})
-                    try:
-                        balance = float(body.get("balance", 0))
-                        _LOGGER.debug("找到余额: %s", balance)
-                    except (ValueError, TypeError):
-                        _LOGGER.error("解析余额时出错: %s", body.get("balance"))
-                    
-                    # 强制使用API中的sumwaterfee值作为应缴金额
-                    try:
-                        payable_amount = float(body.get("sumwaterfee", 0))
-                        _LOGGER.debug("找到应缴金额: %s", payable_amount)
-                    except (ValueError, TypeError):
-                        _LOGGER.error("解析应缴金额时出错: %s", body.get("sumwaterfee"))
-                        payable_amount = 0
-                
+                balance = _to_float(body.get("balance"))
+                payable_amount = _to_float(body.get("sumwaterfee"))
+                _LOGGER.debug("余额: %s, 应缴金额: %s", balance, payable_amount)
+
                 # 提取月度数据
                 monthly_usage = {}
                 monthly_fees = {}
@@ -419,9 +331,12 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                 current_year_fee = 0
                 last_year_usage = 0
                 last_year_fee = 0
+                # 记录“去年”到底包含了哪几个月 —— 水厂接口只保留近 12 个月，
+                # 这个清单通常只有 1~2 项，用来在实体属性里如实说明。
+                last_year_months = []
                 
                 # 获取当前年份和去年年份
-                current_year = datetime.now().year
+                current_year = dt_util.now().year
                 last_year = current_year - 1
                 
                 _LOGGER.debug("当前年份: %s, 去年年份: %s", current_year, last_year)
@@ -496,6 +411,8 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                                 _LOGGER.debug("实际用水月 %s 的用水量 %s 添加到本年度用水量，当前总计: %s", actual_month, usage_value, current_year_usage)
                             elif year == last_year:
                                 last_year_usage += usage_value
+                                if actual_month not in last_year_months:
+                                    last_year_months.append(actual_month)
                                 _LOGGER.debug("实际用水月 %s 的用水量 %s 添加到去年用水量，当前总计: %s", actual_month, usage_value, last_year_usage)
                             else:
                                 _LOGGER.debug("实际用水月 %s 的年份 %s 不是当前年份或去年，跳过", actual_month, year)
@@ -566,6 +483,8 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                                     current_year_fee += float(fee_str)
                                 elif actual_year == last_year:
                                     last_year_fee += float(fee_str)
+                                    if actual_month_str not in last_year_months:
+                                        last_year_months.append(actual_month_str)
                                     
                             except (ValueError, TypeError):
                                 _LOGGER.error("解析水费时出错: %s", record.get("waterfee"))
@@ -585,7 +504,8 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                 
                 result = {
                     "balance": balance,
-                    "total_usage": total_usage,  # 使用从新API获取的总用水量
+                    # 总用水量 = 水表累计读数的最新值（与「本次抄表读数」同源）
+                    "total_usage": current_meter_reading,
                     "payable_amount": payable_amount,  # 使用从API获取的sumwaterfee值
                     "last_month_usage": last_month_usage,
                     "last_month_fee": last_month_fee,
@@ -593,6 +513,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     "current_year_fee": current_year_fee,
                     "last_year_usage": last_year_usage,
                     "last_year_fee": last_year_fee,
+                    "last_year_months": sorted(last_year_months),
                     "daily_usage": daily_usage,
                     "daily_usage_date": daily_usage_date,  # 新增：日用水量日期
                     "monthly_fees": monthly_fees,
