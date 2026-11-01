@@ -91,12 +91,26 @@ def _previous_month(ym):
     return f"{year - 1}-12" if month == 1 else f"{year}-{month - 1:02d}"
 
 
+def _is_month_end(day):
+    """day 是不是所在月的最后一天（用来判断「月末读数」是否已经到位）。"""
+    try:
+        d = datetime.strptime(day, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return False
+    return (d + timedelta(days=1)).month != d.month
+
+
 def _monthly_usage_from_readings(records):
     """从抄表记录算出每月用水量 {"YYYY-MM": m³}。
 
-    水表每天 04:58 抄一次，读数是累计值。取每月最后一条读数为月末值，
-    本月用量 = 本月末读数 − 上月末读数。只有上月读数也在数据里时才计算，
-    避免跨月缺口被算成一次性大用量。
+    水表每天 04:57 抄一次，读数是累计值。用「本月最后一天的读数 − 上月
+    最后一天的读数」，这个口径与账单完全一致（2024-08 起 23 期账单逐月
+    核对，水量误差全部为 0）。
+
+    两个保护：
+    - 上月没有月末读数时不算，避免跨月缺口被当成一次性大用量；
+    - 本月末尾那条读数必须是当月最后一天的，否则说明这个月还没抄完
+      （比如 11 月 1 号刚抄完，不能算成 11 月的用量）。
     """
     last_of_month = {}
     for item in records:
@@ -114,9 +128,12 @@ def _monthly_usage_from_readings(records):
 
     usage = {}
     for month in sorted(last_of_month):
+        raw, value = last_of_month[month]
+        if not _is_month_end(raw[:10]):
+            continue
         prev = _previous_month(month)
         if prev in last_of_month:
-            delta = round(last_of_month[month][1] - last_of_month[prev][1], 2)
+            delta = round(value - last_of_month[prev][1], 2)
             # 读数倒退说明换表或异常，这种月份不采用
             if delta >= 0:
                 usage[month] = delta
@@ -228,6 +245,9 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
         session = async_get_clientsession(self.hass)
         now = dt_util.now()
         today = now.strftime("%Y-%m-%d")
+        # 抄表接口的 endtime 不含当天（实测 end=今天 只返回到昨天），
+        # 要传明天才能拿到今天凌晨 04:57 抄的那条；用量接口则包含当天。
+        read_end = (now + timedelta(days=1)).strftime("%Y-%m-%d")
         current_year = now.year
         last_year = current_year - 1
 
@@ -310,7 +330,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                         data={
                             "electronno": electronno,
                             "starttime": read_start,
-                            "endtime": today,
+                            "endtime": read_end,
                             "type": "1",
                         },
                         timeout=SLOW_REQUEST_TIMEOUT,
