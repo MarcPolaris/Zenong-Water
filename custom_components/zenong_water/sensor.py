@@ -322,6 +322,26 @@ class ZenongWaterDailyUsageSensor(ZenongWaterSensorBase):
         return None
 
     @property
+    def extra_state_attributes(self):
+        """说明这条用水量到底属于哪一天。
+
+        水表每天 04:57 抄一次，接口返回的时间戳是抄表时刻。11-01 04:57
+        读到的 0.4 m³ 是 10-31 04:57 → 11-01 04:57 的用量，也就是 10-31
+        那天的水，所以这里把「用水日期」和「抄表时间」分开列出来。
+        """
+        data = self.coordinator.data or {}
+        read_at = data.get("daily_usage_read_at")
+        usage_date = data.get("daily_usage_date")
+
+        attrs = {}
+        if usage_date:
+            attrs["用水日期"] = usage_date
+        if read_at:
+            attrs["抄表时间"] = read_at
+            attrs["统计区间"] = f"前一日 04:57 → {read_at[:10]} 04:57"
+        return attrs
+
+    @property
     def last_reset(self):
         """返回计数器上次重置时间（能源面板必需）。
 
