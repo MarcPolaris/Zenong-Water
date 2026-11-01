@@ -1,7 +1,7 @@
 {
   "domain": "zenong_water",
   "name": "泽农供水",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "documentation": "https://github.com/MarcPolaris/zenong_water",
   "issue_tracker": "https://github.com/MarcPolaris/zenong_water/issues",
   "codeowners": ["@MarcPolaris"],

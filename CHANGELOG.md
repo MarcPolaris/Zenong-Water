@@ -1,6 +1,22 @@
 # 更新日志
 
-版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.1.0`。
+版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.2.0`。
+
+## 2.2.0 — 2026-11-01
+
+### 重写数据获取
+- 删除 `waterAnalyzeData` 请求：它只有固定 12 个月窗口、首月还是聚合值，是「只能查近一年」的根源。
+- 账单改为**翻页拉全**（`size=12`，最多 20 页，整页都是已知月份即停），并删掉「账单月 − 1」的错误偏移。
+- 抄表区间扩到「前一年 12-01 → 今天」，一次拿到当前读数、上次读数、各月末读数。
+- 新增 `_monthly_usage_from_readings()`：本月用量 = 本月末读数 − 上月末读数。
+  该口径与 2024-08 起 23 期账单逐月比对，误差全部为 0。
+- 新增 `_parse_bills()`、`_previous_month()`。
+- 新数据键：`last_year_monthly_usage` / `last_year_monthly_fee` /
+  `current_year_monthly_usage` / `current_year_monthly_fee` / `last_year_label` / `current_year_label`。
+- 两个「去年」实体抽成 `_ZenongWaterLastYearBase`：值为全年合计，属性为 12 个月明细。
+
+### 结果
+- 去年 121.7 m³ / 261.67 元，12 个月齐全（2.1.0 只算出两条、合计 43.86）。
 
 ## 2.1.0 — 2026-11-01
 

@@ -209,68 +209,88 @@ class ZenongWaterCurrentYearFeeSensor(ZenongWaterSensorBase):
             return self.coordinator.data.get("current_year_fee")
         return None
 
-class ZenongWaterLastYearUsageSensor(ZenongWaterSensorBase):
-    """去年窗口内水量传感器（受接口 12 个月窗口限制，非全年合计）"""
-    
+class _ZenongWaterLastYearBase(ZenongWaterSensorBase):
+    """「去年」类实体的公共逻辑：值是全年合计，点开看到 12 个月明细。"""
+
+    _monthly_key = ""
+    _unit_suffix = ""
+
+    @property
+    def native_value(self):
+        """返回去年全年合计。"""
+        if self.coordinator.data:
+            return self.coordinator.data.get(self._total_key)
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """逐月明细。
+
+        水厂接口支持回溯查询，这里把去年 12 个月全部列出；某个月确实
+        取不到值时该项为 None，不会用 0 顶替。
+        """
+        data = self.coordinator.data or {}
+        year = data.get("last_year_label")
+        monthly = data.get(self._monthly_key) or {}
+
+        attrs = {}
+        if year:
+            attrs["年份"] = str(year)
+        attrs["数据完整度"] = f"{len(monthly)}/12 个月"
+
+        for month in range(1, 13):
+            if not year:
+                attrs[f"{month}月"] = None
+                continue
+            key = f"{year}-{month:02d}"
+            value = monthly.get(key)
+            label = f"{year}年{month}月"
+            if value is None:
+                attrs[label] = None
+            elif self._unit_suffix:
+                attrs[label] = f"{value:.2f} {self._unit_suffix}"
+            else:
+                attrs[label] = value
+
+        if monthly:
+            attrs["合计"] = (
+                f"{round(sum(monthly.values()), 2):.2f} {self._unit_suffix}".strip()
+            )
+        return attrs
+
+
+class ZenongWaterLastYearUsageSensor(_ZenongWaterLastYearBase):
+    """去年用水量传感器：值为全年合计，点开可见每月用水量。"""
+
+    _total_key = "last_year_usage"
+    _monthly_key = "last_year_monthly_usage"
+    _unit_suffix = "m³"
+
     def __init__(self, coordinator, config_entry, account):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
-        self._attr_name = "去年窗口内水量（不完整）"
+        self._attr_name = "去年用水量"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_icon = "mdi:water"
         self._attr_unique_id = f"zenong_water_{account}_last_year_usage"
-    
-    @property
-    def native_value(self):
-        """返回去年窗口内水量"""
-        if self.coordinator.data:
-            return self.coordinator.data.get("last_year_usage")
-        return None
-
-    @property
-    def extra_state_attributes(self):
-        """如实说明这个数字为什么不等于去年全年。"""
-        months = []
-        if self.coordinator.data:
-            months = self.coordinator.data.get("last_year_months") or []
-        return {
-            "说明": "水厂接口只保留最近 12 个月且滚动覆盖，此值仅含窗口内仍在的去年月份，不是全年合计。",
-            "包含月份": "、".join(months) if months else "无",
-            "月份数": len(months),
-        }
 
 
-class ZenongWaterLastYearFeeSensor(ZenongWaterSensorBase):
-    """去年窗口内水费传感器（受接口 12 个月窗口限制，非全年合计）"""
-    
+class ZenongWaterLastYearFeeSensor(_ZenongWaterLastYearBase):
+    """去年水费传感器：值为全年合计，点开可见每月水费。"""
+
+    _total_key = "last_year_fee"
+    _monthly_key = "last_year_monthly_fee"
+    _unit_suffix = "元"
+
     def __init__(self, coordinator, config_entry, account):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
-        self._attr_name = "去年窗口内水费（不完整）"
+        self._attr_name = "去年水费"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         self._attr_icon = "mdi:cash"
         self._attr_unique_id = f"zenong_water_{account}_last_year_fee"
-    
-    @property
-    def native_value(self):
-        """返回去年窗口内水费"""
-        if self.coordinator.data:
-            return self.coordinator.data.get("last_year_fee")
-        return None
-
-    @property
-    def extra_state_attributes(self):
-        """如实说明这个数字为什么不等于去年全年。"""
-        months = []
-        if self.coordinator.data:
-            months = self.coordinator.data.get("last_year_months") or []
-        return {
-            "说明": "水厂接口只保留最近 12 个月且滚动覆盖，此值仅含窗口内仍在的去年月份，不是全年合计。",
-            "包含月份": "、".join(months) if months else "无",
-            "月份数": len(months),
-        }
 
 
 class ZenongWaterDailyUsageSensor(ZenongWaterSensorBase):
