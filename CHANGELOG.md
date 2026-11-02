@@ -1,6 +1,17 @@
 # 更新日志
 
-版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.2.4`。
+版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.2.5`。
+
+## 2.2.5 — 2026-11-02
+
+### 新增
+- **集成图标换成官方标识**：`custom_components/zenong_water/brand/` 下补 `icon.png`（256×256）、
+  `logo.png`（512×512）、`dark_icon.png`、`dark_logo.png`。此前的 `brand/` 里是两张 1.6 MB
+  的 PNG，尺寸和体积都不符合 Home Assistant 的品牌图要求，实际上不会被加载。
+- 仓库整理成 HACS 标准结构，补 `README.md`、`CHANGELOG.md`、`hacs.json`、`LICENSE`、`.gitignore`。
+
+### 说明
+- 本地 `brand/` 品牌图需要 Home Assistant 2025.3 或更新版本；本项目实测于 2026.10.4。
 
 ## 2.2.4 — 2026-11-02
 
