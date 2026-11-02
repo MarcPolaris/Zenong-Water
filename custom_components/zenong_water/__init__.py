@@ -67,12 +67,13 @@ def _record_date(item):
 
 
 def _usage_date(item):
-    """把抄表记录的 time 换算成「用量归属日」。
+    """把抄表记录的 time 换算成「用水归属日」。
 
     水表每天 04:57 左右抄一次，记录里的 time 是**抄表时刻**，不是用水日期。
     一条 0.4 m³ 的记录（time=11-01 04:57）对应的区间是
-    「10-31 04:57 → 11-01 04:57」，也就是 10-31 这一天的用水，
-    所以归属日要往前挪一天。
+    「10-31 04:57 → 11-01 04:57」，也就是 10-31 这一天的用水。
+    与水厂服务号保持一致：对外展示抄表日期，真正的用水日放属性里，
+    所以这个换算只用于 sensor 的属性。
 
     返回 YYYY-MM-DD；解析失败返回 None。
     """
@@ -367,10 +368,11 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                 )
 
                 # ---------- 4. 日用水量（非核心，失败只记日志） ----------
-                # 注意：meterDosageRecord 的 time 是抄表时刻（每天 04:57），
-                # 该条数据实际统计的是前一天的用水，故日期统一前移一天。
+                # 与水厂服务号保持一致：日期显示抄表当天；这条数据实际
+                # 是前一天的用水，真正的用水日放在 sensor 属性里。
                 daily_usage = None
                 daily_usage_date = None
+                daily_usage_water_date = None
                 daily_usage_read_at = None
                 try:
                     async with session.post(
@@ -387,7 +389,8 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                         latest = _latest_record(json.loads(await response.text()))
                     if latest is not None:
                         daily_usage = _to_float(latest.get("value"))
-                        daily_usage_date = _usage_date(latest)
+                        daily_usage_date = _record_date(latest)
+                        daily_usage_water_date = _usage_date(latest)
                         raw_time = str(latest.get("time") or "").strip()
                         daily_usage_read_at = raw_time or None
                 except (TimeoutError, aiohttp.ClientError) as err:
@@ -445,6 +448,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     "monthly_fees": bills,
                     "daily_usage": daily_usage,
                     "daily_usage_date": daily_usage_date,
+                    "daily_usage_water_date": daily_usage_water_date,
                     "daily_usage_read_at": daily_usage_read_at,
                     "current_meter_date": current_meter_date,
                     "current_meter_reading": current_meter_reading,
