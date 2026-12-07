@@ -1,6 +1,6 @@
-**简体中文** | [English](README.md)
-
 # 泽农供水 · Home Assistant 集成
+
+**简体中文** | [English](README.md)
 
 把水厂微信服务号的用水数据接进 Home Assistant：账户余额、应缴金额、抄表读数、日 / 月 / 年用水量与水费，并可直接用于能源面板的水表卡片。
 
