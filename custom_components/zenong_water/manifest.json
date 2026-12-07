@@ -1,14 +1,14 @@
 {
   "domain": "zenong_water",
   "name": "泽农供水",
-  "version": "2.2.5",
-  "documentation": "https://github.com/MarcPolaris/zenong_water",
-  "issue_tracker": "https://github.com/MarcPolaris/zenong_water/issues",
   "codeowners": [
     "@MarcPolaris"
   ],
   "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/MarcPolaris/zenong_water",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
-  "dependencies": []
+  "issue_tracker": "https://github.com/MarcPolaris/zenong_water/issues",
+  "version": "2.2.5"
 }

@@ -15,7 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # HACS action refuses private repos; run it once the repo is public.
       - name: HACS validation
+        if: github.event.repository.visibility == 'public'
         uses: hacs/action@main
         with:
           category: integration
