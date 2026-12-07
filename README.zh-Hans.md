@@ -1,6 +1,23 @@
-# 泽农供水 · Home Assistant 集成
+<div align="center">
+
+# 泽农供水
+
+**A Home Assistant integration for the Zenong Water utility**<br>
+**泽农供水微信服务号 · Home Assistant 集成**
+
+*余额 · 抄表读数 · 日 / 月 / 年用水量与水费 · 能源面板*
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong_Water)](https://github.com/MarcPolaris/Zenong_Water/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong_Water&category=integration)
 
 **简体中文** | [English](README.md)
+</div>
+
+---
 
 把水厂微信服务号的用水数据接进 Home Assistant：账户余额、应缴金额、抄表读数、日 / 月 / 年用水量与水费，并可直接用于能源面板的水表卡片。
 

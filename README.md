@@ -1,6 +1,23 @@
-# Zenong Water · Home Assistant Integration
+<div align="center">
 
-**English** | [简体中文](README.zh-Hans.md)
+# Zenong Water
+
+**A Home Assistant integration for the Zenong Water utility**<br>
+**泽农供水微信服务号 · Home Assistant 集成**
+
+*Balance · Meter readings · Daily / monthly / yearly usage & fees · Energy panel ready*
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong_Water)](https://github.com/MarcPolaris/Zenong_Water/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong_Water&category=integration)
+
+English | [简体中文](README.zh-Hans.md)
+</div>
+
+---
 
 Bring the water utility's WeChat service-account data into Home Assistant: account balance, amount due, meter readings, daily / monthly / yearly water usage and fees — ready for the water-meter card in the Energy panel.
 
