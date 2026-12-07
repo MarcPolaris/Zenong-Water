@@ -1,6 +1,9 @@
 {
   "domain": "zenong_water",
   "name": "泽农供水",
+  "categories": [
+    "water.meters_leak_detection"
+  ],
   "codeowners": [
     "@MarcPolaris"
   ],
