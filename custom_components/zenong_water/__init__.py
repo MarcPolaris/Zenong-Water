@@ -21,6 +21,11 @@ API_BASE = "http://adowater.com/ewisdom/dongzhi/"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 SLOW_REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=60)
 
+# 水厂每天 04:57 左右抄表，此后当天数据不会再变。
+# 拿到当天抄表后，到次日 05:30 之前不必再全量刷新（给接口一点同步余量）。
+DAILY_READ_CUTOFF_HOUR = 5
+DAILY_READ_CUTOFF_MINUTE = 30
+
 
 def _sorted_records(payload):
     """把接口返回的 body 按时间升序排好；无效数据一律返回空列表。"""
@@ -159,15 +164,39 @@ def _parse_bills(body):
             out[f"{period[:4]}-{period[4:6]}"] = fee
     return out
 
-# 默认轮询间隔（小时）。可在集成“配置”里改，1~24 小时。
-DEFAULT_UPDATE_INTERVAL_HOURS = 4
+
+def _parse_bill_metas(body):
+    """把账单接口的一页解析成 {"YYYY-MM": 元信息}。
+
+    元信息含水费流水号 feeseq（查账单明细用）和缴费状态 feetateName
+    （"未缴费"/"已缴费"），这两样是账单接口里以前没用上的字段。
+    """
+    out = {}
+    if not isinstance(body, dict):
+        return out
+    for record in body.get("records") or []:
+        if not isinstance(record, dict):
+            continue
+        period = str(record.get("settleperiod") or "").strip()
+        if not (len(period) == 6 and period.isdigit()):
+            continue
+        out[f"{period[:4]}-{period[4:6]}"] = {
+            "feeseq": str(record.get("feeseq") or "").strip() or None,
+            "state": record.get("feestateName") or record.get("stateName") or None,
+        }
+    return out
+
+
+# 默认轮询间隔（小时）。可在集成"配置"里改，1~24 小时。
+# 数据源每天只在 04:57 抄表时更新一次，配合自适应轮询，6 小时足够。
+DEFAULT_UPDATE_INTERVAL_HOURS = 6
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     """通过配置条目设置集成"""
     account = entry.data["account"]
     autoaccount = entry.data["autoaccount"]
 
-    # 读取用户在“配置”里设置的间隔；读不到就用默认值
+    # 读取用户在"配置"里设置的间隔；读不到就用默认值
     try:
         interval_hours = max(1, int(entry.options.get("update_interval", DEFAULT_UPDATE_INTERVAL_HOURS)))
     except (TypeError, ValueError):
@@ -202,7 +231,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
     unload_ok = await hass.config_entries.async_unload_platforms(entry, ["sensor"])
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
-    
+
     return unload_ok
 
 class ZenongWaterDataCoordinator(DataUpdateCoordinator):
@@ -220,6 +249,38 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
         self._autoaccount = autoaccount
         self.data = {}
 
+    def _need_full_refresh(self, prev, balance, now):
+        """判断这轮是否需要全量刷新（返回 False 时只复用缓存 + 轻量字段）。
+
+        数据源的更新节奏：
+        - 抄表/日用量/月年用量：每天 04:57 抄表后变化一次；
+        - 账单/缴费记录：按月或用户缴费时变化；
+        - 余额/应缴：缴费后立刻变化（getUserByAccount 每轮都会调）。
+
+        所以拿到「今天凌晨的抄表」后，到明天 05:30 前全量都是浪费；
+        只拿到昨天的抄表且还没到今天 05:30，也先等抄表。
+        例外：余额发生变化说明刚缴过费，强制全量以同步缴费记录。
+        """
+        # 余额变化优先判断（可能刚缴费，需要同步缴费记录），不能被
+        # 下面的抄表日判断提前 return 跳过
+        if balance is not None and prev.get("balance") != balance:
+            return True
+        prev_read_date = str(prev.get("current_meter_date") or "")
+        if prev and prev.get("_full_refresh_done"):
+            today = now.strftime("%Y-%m-%d")
+            yesterday = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+            cutoff = now.replace(
+                hour=DAILY_READ_CUTOFF_HOUR,
+                minute=DAILY_READ_CUTOFF_MINUTE,
+                second=0,
+                microsecond=0,
+            )
+            if prev_read_date == today:
+                return False  # 今天的抄表已到手，明天 05:30 前不会再变
+            if prev_read_date == yesterday and now < cutoff:
+                return False  # 今天还没到抄表同步时间，等下一轮
+        return True
+
     async def _async_update_data(self):
         """从水厂接口获取全部数据。
 
@@ -229,7 +290,11 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
           · 账单 getBillingStatementData 分页，可回溯到 2024-08。
             settleperiod=YYYYMM 直接对应 YYYY 年 MM 月的用水（实测 12 个月
             单价恒为 2.15 元/m³，零误差），**不需要减一个月**。
-          · waterAnalyzeData 只有滚动 12 个月窗口且首月是聚合值，不再使用。
+            records 里还带 feeseq（水费流水号）和 feetateName（缴费状态），
+            feeseq 可进一步查 getBillingDetail 拿账单明细（阶梯水价构成）。
+          · 缴费记录 getPayListData 分页，records[].balance 是该笔缴费金额
+            （不是余额），time 是缴费时刻，typeName 是缴费渠道。
+          · waterAnalyzeData / getAllWaterListData 只有聚合值，不再使用。
         """
         headers = {
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 NetType/WIFI MicroMessenger/7.0.20.1781(0x6700143B) MacWechat/3.8.7(0x13080712) UnifiedPCMacWechat(0xf26406f0) XWEB/14304 Flue",
@@ -254,7 +319,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
 
         try:
             async with asyncio.timeout(180):
-                # ---------- 1. 账户信息（一切数据的基础） ----------
+                # ---------- 1. 账户信息（一切数据的基础，每轮必调） ----------
                 try:
                     async with session.post(
                         f"{API_BASE}getUserByAccount",
@@ -278,8 +343,36 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                 if not electronno:
                     raise UpdateFailed("账户信息里没有水表编号 electronno")
 
-                # ---------- 2. 账单：翻页取全（得到每月水费） ----------
+                # 账户基础信息（户名/地址/营业网点），轻量轮询时也会同步更新
+                account_info = {
+                    "username": str(body.get("username") or "").strip() or None,
+                    "address": str(body.get("address") or "").strip() or None,
+                    "branch": str(body.get("businame") or "").strip() or None,
+                    "electronno": electronno,
+                }
+
+                # ---------- 2. 自适应：这轮要不要全量刷新？ ----------
+                prev = self.data if isinstance(self.data, dict) else {}
+                need_full = self._need_full_refresh(prev, balance, now)
+
+                if not need_full:
+                    # 轻量轮询：只更新余额/应缴/账户信息，其余复用缓存。
+                    # 这轮真正的请求只有 getUserByAccount 一个。
+                    result = dict(prev)
+                    result["balance"] = balance
+                    result["payable_amount"] = payable_amount
+                    result.update(account_info)
+                    _LOGGER.debug(
+                        "轻量轮询：抄表日 %s 未变化，余额 %s → %s",
+                        prev.get("current_meter_date"),
+                        prev.get("balance"),
+                        balance,
+                    )
+                    return result
+
+                # ---------- 3. 账单：翻页取全（每月水费 + 最新账单元信息） ----------
                 bills = {}
+                bill_metas = {}
                 page = 1
                 while page <= 20:
                     try:
@@ -302,6 +395,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     if not isinstance(page_body, dict):
                         break
                     got = _parse_bills(page_body)
+                    bill_metas.update(_parse_bill_metas(page_body))
                     # 整页都是已知月份 → 已经到底，别再翻
                     if not got or not (set(got) - set(bills)):
                         break
@@ -321,7 +415,11 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     max(bills) if bills else "-",
                 )
 
-                # ---------- 3. 抄表读数：覆盖前一年 12 月至今 ----------
+                # 最新一期账单（账期最大的那个）
+                latest_bill_period = max(bill_metas) if bill_metas else None
+                latest_bill_meta = bill_metas.get(latest_bill_period) if latest_bill_period else None
+
+                # ---------- 4. 抄表读数：覆盖前一年 12 月至今 ----------
                 # 起点提前到「前一年 12 月」，这样去年 1 月的用量才有上月读数可减。
                 read_start = f"{last_year - 1}-12-01"
                 try:
@@ -367,7 +465,7 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     len(usage_by_month),
                 )
 
-                # ---------- 4. 日用水量（非核心，失败只记日志） ----------
+                # ---------- 5. 日用水量（非核心，失败只记日志） ----------
                 # 与水厂服务号保持一致：日期显示抄表当天；这条数据实际
                 # 是前一天的用水，真正的用水日放在 sensor 属性里。
                 daily_usage = None
@@ -398,7 +496,79 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                 except json.JSONDecodeError as err:
                     _LOGGER.warning("日用水量返回不是有效 JSON: %s", err)
 
-                # ---------- 5. 按自然年归集 ----------
+                # ---------- 6. 缴费记录（非核心，失败只记日志） ----------
+                # getPayListData 的 records[].balance 是「该笔缴费金额」，
+                # 不是账户余额；time 是缴费时刻，typeName 是缴费渠道。
+                last_pay_amount = None
+                last_pay_time = None
+                last_pay_channel = None
+                last_pay_refund = None
+                try:
+                    async with session.post(
+                        f"{API_BASE}getPayListData",
+                        headers=headers,
+                        data={
+                            "autoaccount": self._autoaccount,
+                            "size": "3",
+                            "current": "1",
+                        },
+                        timeout=REQUEST_TIMEOUT,
+                    ) as response:
+                        pay_payload = json.loads(await response.text())
+                    pay_body = pay_payload.get("body")
+                    pay_records = pay_body.get("records") if isinstance(pay_body, dict) else None
+                    if pay_records and isinstance(pay_records[0], dict):
+                        first_pay = pay_records[0]
+                        last_pay_amount = _to_float(first_pay.get("balance"))
+                        last_pay_time = str(first_pay.get("time") or "").strip() or None
+                        last_pay_channel = first_pay.get("typeName") or None
+                        last_pay_refund = first_pay.get("refund") or None
+                except (TimeoutError, aiohttp.ClientError) as err:
+                    _LOGGER.warning("获取缴费记录失败: %s", err)
+                except json.JSONDecodeError as err:
+                    _LOGGER.warning("缴费记录返回不是有效 JSON: %s", err)
+
+                # ---------- 7. 最新账单明细（非核心，失败只记日志） ----------
+                # getBillingDetail 返回阶梯水价构成：基本水费、附加费、
+                # 污水费、上期/本期读数等。水价 = 基本水费 ÷ 用水量。
+                unit_price = None
+                price_plan = None
+                bill_detail = None
+                latest_bill_state = (latest_bill_meta or {}).get("state")
+                feeseq = (latest_bill_meta or {}).get("feeseq")
+                if feeseq:
+                    try:
+                        async with session.post(
+                            f"{API_BASE}getBillingDetail",
+                            headers=headers,
+                            data={"feeseq": feeseq},
+                            timeout=REQUEST_TIMEOUT,
+                        ) as response:
+                            detail_payload = json.loads(await response.text())
+                        detail_body = detail_payload.get("body")
+                        if isinstance(detail_body, dict):
+                            base_fee = _to_float(detail_body.get("basewaterfee"))
+                            usage = _to_float(detail_body.get("realwaters"))
+                            bill_detail = {
+                                "period": detail_body.get("settleperiod"),
+                                "base_fee": base_fee,
+                                "surcharge": _to_float(detail_body.get("suchargefee")),
+                                "sewage": _to_float(detail_body.get("dawaterfee")),
+                                "usage": usage,
+                                "prev_read": _to_float(detail_body.get("umcode")),
+                                "curr_read": _to_float(detail_body.get("cmcode")),
+                                "freeze_time": detail_body.get("freezetime"),
+                                "state": detail_body.get("feestate"),
+                            }
+                            price_plan = detail_body.get("priceplantype") or None
+                            if base_fee is not None and usage:
+                                unit_price = round(base_fee / usage, 3)
+                    except (TimeoutError, aiohttp.ClientError) as err:
+                        _LOGGER.warning("获取账单明细失败: %s", err)
+                    except json.JSONDecodeError as err:
+                        _LOGGER.warning("账单明细返回不是有效 JSON: %s", err)
+
+                # ---------- 8. 按自然年归集 ----------
                 last_year_usage_months = {}
                 last_year_fee_months = {}
                 current_year_usage_months = {}
@@ -454,6 +624,23 @@ class ZenongWaterDataCoordinator(DataUpdateCoordinator):
                     "current_meter_reading": current_meter_reading,
                     "last_meter_date": last_meter_date,
                     "last_meter_reading": last_meter_reading,
+                    # 账户信息（getUserByAccount 未用字段）
+                    **account_info,
+                    # 缴费记录（getPayListData）
+                    "last_pay_amount": last_pay_amount,
+                    "last_pay_time": last_pay_time,
+                    "last_pay_channel": last_pay_channel,
+                    "last_pay_refund": last_pay_refund,
+                    # 最新账单状态与明细（getBillingStatementData + getBillingDetail）
+                    "latest_bill_period": latest_bill_period,
+                    "latest_bill_state": latest_bill_state,
+                    "latest_bill_fee": bills.get(latest_bill_period) if latest_bill_period else None,
+                    "latest_bill_feeseq": feeseq,
+                    "unit_price": unit_price,
+                    "price_plan": price_plan,
+                    "bill_detail": bill_detail,
+                    # 标记本轮是全量刷新（自适应轮询用）
+                    "_full_refresh_done": True,
                 }
 
                 _LOGGER.debug("本轮数据: %s", result)

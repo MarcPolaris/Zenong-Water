@@ -45,11 +45,12 @@ class ZenongWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """获取选项流处理器 - 使用新的推荐方法"""
         return ZenongWaterOptionsFlowHandler(config_entry)
 
-class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlow):
+class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlowWithConfigEntry):
     """处理泽农供水选项流。
 
-    注意：新版 HA 里 OptionsFlow.config_entry 是只读属性，
-    不要再在 __init__ 里赋值，否则打开“配置”会直接报错。
+    新版 HA（2024.10+）要求用 OptionsFlowWithConfigEntry 持有 config_entry；
+    旧的「子类构造函数接收 config_entry 参数」写法会直接 500
+    （"Server got itself in trouble"），配置向导打不开。
     """
 
     async def async_step_init(self, user_input=None):
@@ -62,7 +63,7 @@ class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlow):
             data_schema=vol.Schema({
                 vol.Optional(
                     "update_interval",
-                    default=self.config_entry.options.get("update_interval", 4),
+                    default=self.config_entry.options.get("update_interval", 6),
                 ): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
             }),
         )

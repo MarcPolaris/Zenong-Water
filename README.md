@@ -25,7 +25,7 @@ Bring the water utility's WeChat service-account data into Home Assistant: accou
 
 ## Features
 
-- **15 sensor entities**: balance, amount due, current / previous meter readings with dates, daily usage (with cost), last month, this year, last year
+- **20 sensor entities**: balance, amount due, current / previous meter readings with dates, daily usage, last payment (amount & time), bill payment status, unit price, account info, last month, this year, last year
 - **"This year" / "Last year" entities**: the state is the full-year total, the attributes hold all 12 monthly breakdowns, plus a `monthly` quick view
 - **Matches the utility's bills**: monthly usage is computed from end-of-month reading differences — verified against 23 bills since 2024-08 with zero discrepancy
 - **Long-term statistics**: daily usage carries `last_reset`, so it can be viewed per day / month / year in the Energy panel
@@ -47,6 +47,11 @@ Bring the water utility's WeChat service-account data into Home Assistant: accou
 | Last month usage / fee | m³ / CNY | Previous calendar month |
 | This year usage / fee | m³ / CNY | January to now this year |
 | Last year usage / fee | m³ / CNY | Full total for last year, attributes include all 12 months |
+| Last payment amount | CNY | Most recent payment, attributes include channel (WeChat etc.) and refund status |
+| Last payment time | — | Timestamp of the most recent payment |
+| Bill payment status | — | Whether the latest bill is paid ("Paid" / "Unpaid"), attributes include period, amount and fee sequence no. |
+| Unit price | CNY/m³ | Actual price from the latest bill (base fee ÷ usage), attributes include pricing plan, surcharge and sewage fee |
+| Account info | — | Diagnostic: holder name, address, branch office, meter number |
 
 ## Installation
 

@@ -5,7 +5,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorStateClass,
 )
-from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity import Entity, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.util import dt as dt_util
@@ -39,6 +39,12 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         ZenongWaterCurrentMeterDateSensor(coordinator, config_entry, account),
         ZenongWaterLastMeterReadingSensor(coordinator, config_entry, account),
         ZenongWaterLastMeterDateSensor(coordinator, config_entry, account),
+        # 缴费、账单状态、水价、账户信息
+        ZenongWaterLastPayAmountSensor(coordinator, config_entry, account),
+        ZenongWaterLastPayTimeSensor(coordinator, config_entry, account),
+        ZenongWaterBillStateSensor(coordinator, config_entry, account),
+        ZenongWaterUnitPriceSensor(coordinator, config_entry, account),
+        ZenongWaterAccountInfoSensor(coordinator, config_entry, account),
     ]
     
     async_add_entities(sensors, True)
@@ -456,7 +462,7 @@ class ZenongWaterLastMeterReadingSensor(ZenongWaterSensorBase):
 
 class ZenongWaterLastMeterDateSensor(ZenongWaterSensorBase):
     """上次抄表日期传感器"""
-    
+
     def __init__(self, coordinator, config_entry, account):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
@@ -464,7 +470,7 @@ class ZenongWaterLastMeterDateSensor(ZenongWaterSensorBase):
         self._attr_device_class = SensorDeviceClass.DATE
         self._attr_icon = "mdi:calendar"
         self._attr_unique_id = f"zenong_water_{account}_last_meter_date"
-    
+
     @property
     def native_value(self):
         """返回上次抄表日期"""
@@ -478,3 +484,163 @@ class ZenongWaterLastMeterDateSensor(ZenongWaterSensorBase):
                 except ValueError:
                     return None
         return None
+
+class ZenongWaterLastPayAmountSensor(ZenongWaterSensorBase):
+    """上次缴费金额传感器"""
+
+    def __init__(self, coordinator, config_entry, account):
+        """初始化传感器"""
+        super().__init__(coordinator, config_entry, account)
+        self._attr_name = "上次缴费金额"
+        self._attr_native_unit_of_measurement = "元"
+        self._attr_device_class = SensorDeviceClass.MONETARY
+        # 缴费金额是离散事件值，不设 state_class，不参与长期统计
+        self._attr_icon = "mdi:cash-plus"
+        self._attr_unique_id = f"zenong_water_{account}_last_pay_amount"
+
+    @property
+    def native_value(self):
+        """返回上次缴费金额"""
+        if self.coordinator.data:
+            return self.coordinator.data.get("last_pay_amount")
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """缴费时间、渠道与冲红状态。"""
+        data = self.coordinator.data or {}
+        attrs = {}
+        if data.get("last_pay_time"):
+            attrs["缴费时间"] = data.get("last_pay_time")
+        if data.get("last_pay_channel"):
+            attrs["缴费渠道"] = data.get("last_pay_channel")
+        if data.get("last_pay_refund"):
+            attrs["冲红状态"] = data.get("last_pay_refund")
+        return attrs
+
+class ZenongWaterLastPayTimeSensor(ZenongWaterSensorBase):
+    """上次缴费时间传感器"""
+
+    def __init__(self, coordinator, config_entry, account):
+        """初始化传感器"""
+        super().__init__(coordinator, config_entry, account)
+        self._attr_name = "上次缴费时间"
+        self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        self._attr_icon = "mdi:clock-outline"
+        self._attr_unique_id = f"zenong_water_{account}_last_pay_time"
+
+    @property
+    def native_value(self):
+        """返回上次缴费时间（带时区的 datetime）。"""
+        if self.coordinator.data:
+            raw = self.coordinator.data.get("last_pay_time")
+            if raw:
+                try:
+                    value = datetime.strptime(str(raw), "%Y-%m-%d %H:%M:%S")
+                    return value.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
+                except (ValueError, TypeError):
+                    return None
+        return None
+
+class ZenongWaterBillStateSensor(ZenongWaterSensorBase):
+    """账单缴费状态传感器（最新一期账单是否已缴）"""
+
+    def __init__(self, coordinator, config_entry, account):
+        """初始化传感器"""
+        super().__init__(coordinator, config_entry, account)
+        self._attr_name = "账单缴费状态"
+        self._attr_icon = "mdi:receipt-text-check"
+        self._attr_unique_id = f"zenong_water_{account}_bill_state"
+
+    @property
+    def native_value(self):
+        """返回最新一期账单的缴费状态（未缴费/已缴费）。"""
+        if self.coordinator.data:
+            return self.coordinator.data.get("latest_bill_state")
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """账期、金额与水费流水号。"""
+        data = self.coordinator.data or {}
+        attrs = {}
+        if data.get("latest_bill_period"):
+            attrs["账期"] = data.get("latest_bill_period")
+        if data.get("latest_bill_fee") is not None:
+            attrs["账单金额"] = f"{data.get('latest_bill_fee'):.2f} 元"
+        if data.get("latest_bill_feeseq"):
+            attrs["水费流水号"] = data.get("latest_bill_feeseq")
+        return attrs
+
+class ZenongWaterUnitPriceSensor(ZenongWaterSensorBase):
+    """当前水价传感器（最近一期账单的实际单价）"""
+
+    def __init__(self, coordinator, config_entry, account):
+        """初始化传感器"""
+        super().__init__(coordinator, config_entry, account)
+        self._attr_name = "当前水价"
+        self._attr_native_unit_of_measurement = "元/m³"
+        self._attr_icon = "mdi:water-percent"
+        self._attr_unique_id = f"zenong_water_{account}_unit_price"
+
+    @property
+    def native_value(self):
+        """返回水价 = 最近账单基本水费 ÷ 用水量。"""
+        if self.coordinator.data:
+            return self.coordinator.data.get("unit_price")
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """水价构成与账单明细。"""
+        data = self.coordinator.data or {}
+        detail = data.get("bill_detail") or {}
+        attrs = {}
+        if data.get("price_plan"):
+            attrs["计价方式"] = data.get("price_plan")
+        if detail.get("base_fee") is not None:
+            attrs["基本水费"] = f"{detail.get('base_fee'):.2f} 元"
+        if detail.get("surcharge") is not None:
+            attrs["附加费"] = f"{detail.get('surcharge'):.2f} 元"
+        if detail.get("sewage") is not None:
+            attrs["污水处理费"] = f"{detail.get('sewage'):.2f} 元"
+        if detail.get("usage") is not None:
+            attrs["账期用水量"] = f"{detail.get('usage'):.2f} m³"
+        if detail.get("prev_read") is not None:
+            attrs["上期读数"] = f"{detail.get('prev_read'):.2f} m³"
+        if detail.get("curr_read") is not None:
+            attrs["本期读数"] = f"{detail.get('curr_read'):.2f} m³"
+        if detail.get("freeze_time"):
+            attrs["抄表冻结时间"] = detail.get("freeze_time")
+        return attrs
+
+class ZenongWaterAccountInfoSensor(ZenongWaterSensorBase):
+    """账户信息传感器（诊断类：户名/地址/网点/表号）"""
+
+    def __init__(self, coordinator, config_entry, account):
+        """初始化传感器"""
+        super().__init__(coordinator, config_entry, account)
+        self._attr_name = "账户信息"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._attr_icon = "mdi:account-details"
+        self._attr_unique_id = f"zenong_water_{account}_account_info"
+
+    @property
+    def native_value(self):
+        """返回户名。"""
+        if self.coordinator.data:
+            return self.coordinator.data.get("username")
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """户号、地址、营业网点与水表编号。"""
+        data = self.coordinator.data or {}
+        attrs = {"户号": self._account}
+        if data.get("address"):
+            attrs["地址"] = data.get("address")
+        if data.get("branch"):
+            attrs["营业网点"] = data.get("branch")
+        if data.get("electronno"):
+            attrs["水表编号"] = data.get("electronno")
+        return attrs
