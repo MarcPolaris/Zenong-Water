@@ -61,7 +61,7 @@ class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlowWithConfigEntry):
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
-                vol.Optional(
+                vol.Required(
                     "update_interval",
                     default=self.config_entry.options.get("update_interval", 6),
                 ): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),

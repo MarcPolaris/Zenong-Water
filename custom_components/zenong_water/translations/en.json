@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zenong Water",
+        "description": "Enter the account numbers from the palm-life WeChat service account",
+        "data": {
+          "account": "Account number (account)",
+          "autoaccount": "Auto-payment account number (autoaccount)"
+        }
+      }
+    },
+    "error": {
+      "invalid_account": "Account and auto-payment account must not be empty"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Zenong Water options",
+        "description": "Base data refresh interval (1-24 hours, default 6). Adaptive polling is built in: after the daily meter reading arrives, the integration automatically falls back to lightweight endpoints.",
+        "data": {
+          "update_interval": "Data refresh interval (hours)"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "泽农供水",
+        "description": "输入掌上生活服务号中的户号信息（account 与 autoaccount）",
+        "data": {
+          "account": "户号 (account)",
+          "autoaccount": "自动缴费账户号 (autoaccount)"
+        }
+      }
+    },
+    "error": {
+      "invalid_account": "户号与自动缴费账户号不能为空"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "泽农供水选项",
+        "description": "设置基础数据刷新间隔（1–24 小时，默认 6）。集成自带自适应轮询：水厂每天 04:57 前后抄表，拿到当天抄表后会自动降到轻量接口，无需手动调整。",
+        "data": {
+          "update_interval": "数据刷新间隔（小时）"
+        }
+      }
+    }
+  }
+}
