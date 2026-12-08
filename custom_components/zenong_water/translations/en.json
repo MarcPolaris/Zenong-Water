@@ -18,9 +18,12 @@
     "step": {
       "init": {
         "title": "Zenong Water options",
-        "description": "Base data refresh interval (1-24 hours, default 6). Adaptive polling is built in: after the daily meter reading arrives, the integration automatically falls back to lightweight endpoints.",
+        "description": "Adjust data refresh behaviour.",
         "data": {
           "update_interval": "Data refresh interval (hours)"
+        },
+        "data_description": {
+          "update_interval": "Range 1-24 hours, default 6. The utility reads meters daily around 04:57; adaptive polling automatically falls back to lightweight endpoints once the daily reading arrives."
         }
       }
     }
