@@ -1,6 +1,11 @@
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+)
 from .const import DOMAIN
 
 class ZenongWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -64,6 +69,14 @@ class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlowWithConfigEntry):
                 vol.Required(
                     "update_interval",
                     default=self.config_entry.options.get("update_interval", 6),
-                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=1,
+                        max=24,
+                        step=1,
+                        mode=NumberSelectorMode.BOX,
+                        unit_of_measurement="小时",
+                    )
+                ),
             }),
         )
