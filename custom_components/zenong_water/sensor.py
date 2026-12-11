@@ -59,6 +59,16 @@ class ZenongWaterSensorBase(CoordinatorEntity, SensorEntity):
         self._account = account
 
     @property
+    def name(self) -> str | None:
+        """中文界面用中文名，其它语言用英文名。"""
+        en = getattr(self, "_attr_name_en", None)
+        if en and self.hass is not None:
+            lang = (self.hass.config.language or "zh-Hans").lower()
+            if not lang.startswith("zh"):
+                return en
+        return getattr(self, "_attr_name", None)
+
+    @property
     def device_info(self) -> DeviceInfo:
         """返回设备信息 - 让所有传感器关联到同一个设备"""
         return DeviceInfo(
@@ -88,6 +98,7 @@ class ZenongWaterBalanceSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "账户余额"
+        self._attr_name_en = "Account balance"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         self._attr_icon = "mdi:cash"
@@ -107,6 +118,7 @@ class ZenongWaterTotalUsageSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "总用水量"
+        self._attr_name_en = "Total usage"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_state_class = SensorStateClass.TOTAL_INCREASING
@@ -127,6 +139,7 @@ class ZenongWaterPayableAmountSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "应缴金额"
+        self._attr_name_en = "Amount due"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         self._attr_icon = "mdi:cash"
@@ -146,6 +159,7 @@ class ZenongWaterLastMonthUsageSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "上月用水量"
+        self._attr_name_en = "Last month usage"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_icon = "mdi:water"
@@ -165,6 +179,7 @@ class ZenongWaterLastMonthFeeSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "上月水费"
+        self._attr_name_en = "Last month bill"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         self._attr_icon = "mdi:cash"
@@ -184,6 +199,7 @@ class ZenongWaterCurrentYearUsageSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "年度用水量"
+        self._attr_name_en = "This year usage"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_icon = "mdi:water"
@@ -203,6 +219,7 @@ class ZenongWaterCurrentYearFeeSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "年度水费"
+        self._attr_name_en = "This year bill"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         self._attr_icon = "mdi:cash"
@@ -283,6 +300,7 @@ class ZenongWaterLastYearUsageSensor(_ZenongWaterLastYearBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "去年用水量"
+        self._attr_name_en = "Last year usage"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_icon = "mdi:water"
@@ -300,6 +318,7 @@ class ZenongWaterLastYearFeeSensor(_ZenongWaterLastYearBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "去年水费"
+        self._attr_name_en = "Last year bill"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         self._attr_icon = "mdi:cash"
@@ -313,6 +332,7 @@ class ZenongWaterDailyUsageSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "日用水量"
+        self._attr_name_en = "Daily usage"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         # 注意：新版 HA 只允许 last_reset 搭配 TOTAL，不允许 MEASUREMENT
@@ -375,6 +395,7 @@ class ZenongWaterDailyUsageDateSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "日用水量日期"
+        self._attr_name_en = "Daily usage date"
         self._attr_device_class = SensorDeviceClass.DATE
         self._attr_icon = "mdi:calendar"
         self._attr_unique_id = f"zenong_water_{account}_daily_usage_date"
@@ -402,6 +423,7 @@ class ZenongWaterCurrentMeterReadingSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "本次抄表读数"
+        self._attr_name_en = "Current meter reading"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_state_class = SensorStateClass.TOTAL_INCREASING
@@ -422,6 +444,7 @@ class ZenongWaterCurrentMeterDateSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "本次抄表日期"
+        self._attr_name_en = "Current meter date"
         self._attr_device_class = SensorDeviceClass.DATE
         self._attr_icon = "mdi:calendar"
         self._attr_unique_id = f"zenong_water_{account}_current_meter_date"
@@ -447,6 +470,7 @@ class ZenongWaterLastMeterReadingSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "上次抄表读数"
+        self._attr_name_en = "Previous meter reading"
         self._attr_native_unit_of_measurement = "m³"
         self._attr_device_class = SensorDeviceClass.WATER
         self._attr_state_class = SensorStateClass.TOTAL_INCREASING
@@ -467,6 +491,7 @@ class ZenongWaterLastMeterDateSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "上次抄表日期"
+        self._attr_name_en = "Previous meter date"
         self._attr_device_class = SensorDeviceClass.DATE
         self._attr_icon = "mdi:calendar"
         self._attr_unique_id = f"zenong_water_{account}_last_meter_date"
@@ -492,6 +517,7 @@ class ZenongWaterLastPayAmountSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "上次缴费金额"
+        self._attr_name_en = "Last payment amount"
         self._attr_native_unit_of_measurement = "元"
         self._attr_device_class = SensorDeviceClass.MONETARY
         # 缴费金额是离散事件值，不设 state_class，不参与长期统计
@@ -525,6 +551,7 @@ class ZenongWaterLastPayTimeSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "上次缴费时间"
+        self._attr_name_en = "Last payment time"
         self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._attr_icon = "mdi:clock-outline"
         self._attr_unique_id = f"zenong_water_{account}_last_pay_time"
@@ -549,6 +576,7 @@ class ZenongWaterBillStateSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "账单缴费状态"
+        self._attr_name_en = "Bill payment status"
         self._attr_icon = "mdi:receipt-text-check"
         self._attr_unique_id = f"zenong_water_{account}_bill_state"
 
@@ -579,6 +607,7 @@ class ZenongWaterUnitPriceSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "当前水价"
+        self._attr_name_en = "Current water price"
         self._attr_native_unit_of_measurement = "元/m³"
         self._attr_icon = "mdi:water-percent"
         self._attr_unique_id = f"zenong_water_{account}_unit_price"
@@ -621,6 +650,7 @@ class ZenongWaterAccountInfoSensor(ZenongWaterSensorBase):
         """初始化传感器"""
         super().__init__(coordinator, config_entry, account)
         self._attr_name = "账户信息"
+        self._attr_name_en = "Account info"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_icon = "mdi:account-details"
         self._attr_unique_id = f"zenong_water_{account}_account_info"

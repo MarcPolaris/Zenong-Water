@@ -13,5 +13,5 @@
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/MarcPolaris/Zenong-Water/issues",
-  "version": "2.3.0"
+  "version": "2.4.0"
 }
