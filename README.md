@@ -8,11 +8,11 @@
 *Balance · Meter readings · Daily / monthly / yearly usage & fees · Energy panel ready*
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-41BDF5.svg)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong_Water)](https://github.com/MarcPolaris/Zenong_Water/releases)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong-Water)](https://github.com/MarcPolaris/Zenong-Water/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong_Water&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
 
 English | [简体中文](README.zh-Hans.md)
 </div>
@@ -29,7 +29,7 @@ Bring the water utility's WeChat service-account data into Home Assistant: accou
 - **"This year" / "Last year" entities**: the state is the full-year total, the attributes hold all 12 monthly breakdowns, plus a `monthly` quick view
 - **Matches the utility's bills**: monthly usage is computed from end-of-month reading differences — verified against 23 bills since 2024-08 with zero discrepancy
 - **Long-term statistics**: daily usage carries `last_reset`, so it can be viewed per day / month / year in the Energy panel
-- Configurable polling interval (1–24 hours, default 4)
+- Configurable polling interval (1–24 hours, default 6)
 
 ## Entities
 
@@ -58,7 +58,7 @@ Bring the water utility's WeChat service-account data into Home Assistant: accou
 ### Option 1: HACS
 
 1. HACS → top-right menu → **Custom repositories**
-2. Add `https://github.com/MarcPolaris/Zenong_Water`, category **Integration**
+2. Add `https://github.com/MarcPolaris/Zenong-Water`, category **Integration**
 3. Search for "Zenong Water" in HACS → Download
 4. Restart Home Assistant
 
@@ -100,12 +100,12 @@ The meter is read automatically once a day at around **04:57**, and the API retu
 
 - The API is plain HTTP with zero authentication; treat `account` as a password and never share it publicly
 - Read-only — paying bills is not supported
-- Local brand icons (`brand/`) require Home Assistant **2025.3** or newer to display
+- Local brand icons (`brand/`) require Home Assistant **2026.3** or newer to display
 - Depends on the utility's web API and may break if it gets redesigned
 
 ## Versions
 
-Current version **2.2.5**; see [CHANGELOG.md](CHANGELOG.md) for details, one git tag per release.
+Current version **2.3.0**; see [CHANGELOG.md](CHANGELOG.md) for details, one git tag per release.
 
 ## License
 

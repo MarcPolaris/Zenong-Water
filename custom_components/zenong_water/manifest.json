@@ -9,9 +9,9 @@
   ],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/MarcPolaris/zenong_water",
+  "documentation": "https://github.com/MarcPolaris/Zenong-Water",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/MarcPolaris/zenong_water/issues",
+  "issue_tracker": "https://github.com/MarcPolaris/Zenong-Water/issues",
   "version": "2.3.0"
 }

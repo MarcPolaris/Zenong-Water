@@ -8,11 +8,11 @@
 *余额 · 抄表读数 · 日 / 月 / 年用水量与水费 · 能源面板*
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-41BDF5.svg)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong_Water)](https://github.com/MarcPolaris/Zenong_Water/releases)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong-Water)](https://github.com/MarcPolaris/Zenong-Water/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong_Water&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
 
 **简体中文** | [English](README.md)
 </div>
@@ -29,7 +29,7 @@
 - **「去年」「年度」两个实体**：值是全年合计，属性里是 12 个月的逐月明细，另有一行 `逐月` 速览
 - **口径与水厂账单一致**：月度用量按月末读数差计算，2024-08 起 23 期账单逐月核对，误差全部为 0
 - **支持长期统计**：日用水量带 `last_reset`，可在能源面板里按日 / 月 / 年查看
-- 轮询间隔可配（1~24 小时，默认 4 小时）
+- 轮询间隔可配（1~24 小时，默认 6 小时）
 
 ## 实体一览
 
@@ -58,7 +58,7 @@
 ### 方式一：HACS
 
 1. HACS → 右上角菜单 → **自定义存储库**
-2. 地址填 `https://github.com/MarcPolaris/Zenong_Water`，类别选「集成」
+2. 地址填 `https://github.com/MarcPolaris/Zenong-Water`，类别选「集成」
 3. 在 HACS 里搜索「泽农供水」→ 下载
 4. 重启 Home Assistant
 
@@ -100,12 +100,12 @@
 
 - 接口是明文 HTTP、零鉴权，`account` 基本等同密码，请勿公开
 - 只能读取，不能缴费
-- 本地品牌图标（`brand/` 目录）需要 Home Assistant **2025.3** 或更新版本才显示
+- 本地品牌图标（`brand/` 目录）需要 Home Assistant **2026.3** 或更新版本才显示
 - 依赖水厂网页接口，若对方改版则可能失效
 
 ## 版本
 
-当前版本 **2.2.5**，完整改动见 [CHANGELOG.md](CHANGELOG.md)，每个版本对应一个 git tag。
+当前版本 **2.3.0**，完整改动见 [CHANGELOG.md](CHANGELOG.md)，每个版本对应一个 git tag。
 
 ## 许可
 
