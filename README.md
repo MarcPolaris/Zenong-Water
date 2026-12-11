@@ -1,112 +1,90 @@
-<div align="center">
+# 泽农供水 · Home Assistant 集成
 
-# Zenong Water
+**简体中文** | [English](README.en.md)
 
-**A Home Assistant integration for the Zenong Water utility**<br>
-**泽农供水微信服务号 · Home Assistant 集成**
+把水厂微信服务号的用水数据接进 Home Assistant：账户余额、应缴金额、抄表读数、日 / 月 / 年用水量与水费，并可直接用于能源面板的水表卡片。
 
-*Balance · Meter readings · Daily / monthly / yearly usage & fees · Energy panel ready*
+> 非官方集成，与水厂无关。数据来自服务号网页背后的接口，随时可能变化。
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong-Water)](https://github.com/MarcPolaris/Zenong-Water/releases)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+## 功能
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
+- **15 个传感器实体**：余额、应缴、本次 / 上次抄表读数与日期、日用水量（含费用）、上月、年度、去年
+- **「去年」「年度」两个实体**：值是全年合计，属性里是 12 个月的逐月明细，另有一行 `逐月` 速览
+- **口径与水厂账单一致**：月度用量按月末读数差计算，2024-08 起 23 期账单逐月核对，误差全部为 0
+- **支持长期统计**：日用水量带 `last_reset`，可在能源面板里按日 / 月 / 年查看
+- 轮询间隔可配（1~24 小时，默认 4 小时）
 
-English | [简体中文](README.zh-Hans.md)
-</div>
+## 实体一览
 
----
-
-Bring the water utility's WeChat service-account data into Home Assistant: account balance, amount due, meter readings, daily / monthly / yearly water usage and fees — ready for the water-meter card in the Energy panel.
-
-> Unofficial integration, not affiliated with the water utility. Data comes from the endpoints behind the service-account web pages and may change at any time.
-
-## Features
-
-- **20 sensor entities**: balance, amount due, current / previous meter readings with dates, daily usage, last payment (amount & time), bill payment status, unit price, account info, last month, this year, last year
-- **"This year" / "Last year" entities**: the state is the full-year total, the attributes hold all 12 monthly breakdowns, plus a `monthly` quick view
-- **Matches the utility's bills**: monthly usage is computed from end-of-month reading differences — verified against 23 bills since 2024-08 with zero discrepancy
-- **Long-term statistics**: daily usage carries `last_reset`, so it can be viewed per day / month / year in the Energy panel
-- Configurable polling interval (1–24 hours, default 6)
-
-## Entities
-
-| Entity | Unit | Description |
+| 实体 | 单位 | 说明 |
 |:--|:--|:--|
-| Account balance | CNY | Prepaid balance |
-| Amount due | CNY | Current unpaid water fee |
-| Total water usage | m³ | Cumulative usage corresponding to the meter's total reading (`total_increasing`, suitable for the Energy panel) |
-| Current meter reading | m³ | Latest meter reading (cumulative) |
-| Current reading date | — | Date of the reading above |
-| Previous meter reading | m³ | The reading before that |
-| Previous reading date | — | Date of the reading above |
-| Daily water usage | m³ | Difference between the latest reading and the previous one, with `last_reset`, ready for the Energy panel |
-| Daily usage date | — | Shown as the reading day, consistent with the utility's service account |
-| Last month usage / fee | m³ / CNY | Previous calendar month |
-| This year usage / fee | m³ / CNY | January to now this year |
-| Last year usage / fee | m³ / CNY | Full total for last year, attributes include all 12 months |
-| Last payment amount | CNY | Most recent payment, attributes include channel (WeChat etc.) and refund status |
-| Last payment time | — | Timestamp of the most recent payment |
-| Bill payment status | — | Whether the latest bill is paid ("Paid" / "Unpaid"), attributes include period, amount and fee sequence no. |
-| Unit price | CNY/m³ | Actual price from the latest bill (base fee ÷ usage), attributes include pricing plan, surcharge and sewage fee |
-| Account info | — | Diagnostic: holder name, address, branch office, meter number |
+| 账户余额 | 元 | 预存余额 |
+| 应缴金额 | 元 | 当前待缴水费 |
+| 总用水量 | m³ | 水表累计读数对应的累计用水量（`total_increasing`，适合能源面板） |
+| 本次抄表读数 | m³ | 最近一次抄表的水表读数（累计值） |
+| 本次抄表日期 | — | 上面那条读数的抄表日期 |
+| 上次抄表读数 | m³ | 上一次抄表的读数 |
+| 上次抄表日期 | — | 上面那条读数的抄表日期 |
+| 日用水量 | m³ | 最近一次抄表相对上一次的读数差，带 `last_reset`，可直接用于能源面板 |
+| 日用水量日期 | — | 与水厂服务号一致，显示抄表当天 |
+| 上月用水量 / 上月水费 | m³ / 元 | 上一个自然月 |
+| 年度用水量 / 年度水费 | m³ / 元 | 当年 1 月至今 |
+| 去年用水量 / 去年水费 | m³ / 元 | 去年全年合计，属性含 12 个月明细 |
 
-## Installation
+## 安装
 
-### Option 1: HACS
+### 方式一：HACS
 
-1. HACS → top-right menu → **Custom repositories**
-2. Add `https://github.com/MarcPolaris/Zenong-Water`, category **Integration**
-3. Search for "Zenong Water" in HACS → Download
-4. Restart Home Assistant
+1. HACS → 右上角菜单 → **自定义存储库**
+2. 地址填 `https://github.com/MarcPolaris/Zenong_Water`，类别选「集成」
+3. 在 HACS 里搜索「泽农供水」→ 下载
+4. 重启 Home Assistant
 
-### Option 2: Manual
+### 方式二：手动
 
-1. Copy the `custom_components/zenong_water` directory from this repo into `custom_components/` under your HA config directory
-2. Restart Home Assistant
-3. Settings → Devices & Services → Add Integration → search "Zenong Water"
+1. 把本仓库的 `custom_components/zenong_water` 整个目录复制到 HA 配置目录下的 `custom_components/`
+2. 重启 Home Assistant
+3. 设置 → 设备与服务 → 添加集成 → 搜索「泽农供水」
 
-> Keep the directory name `zenong_water`. If a directory named `Zenong_Water` was deployed manually before, delete the old one first — having both causes a duplicate-domain load failure.
+> 目录名请保持 `zenong_water`。如果之前手动部署过名为 `Zenong_Water` 的目录，先把旧目录删掉，两个同时存在会因 domain 重复而加载失败。
 
-## Configuration
+## 配置
 
-| Field | Description |
+| 字段 | 说明 |
 |:--|:--|
-| `account` | Customer account number used to log in to the service account |
-| `autoaccount` | Internal account used by the billing API — different from the account number, obtained from the account-info API |
+| `account` | 服务号登录用的户号 |
+| `autoaccount` | 账单接口用的内部账号，与户号不同，可从账户信息接口取得 |
 
-After setup, go to **Settings → Devices & Services → Zenong Water → Configure** to change the polling interval (1–24 hours).
+添加后可进 **集成 → 泽农供水 → 配置** 修改轮询间隔（1~24 小时）。
 
-## Data semantics (read this first)
+## 数据口径（建议先读）
 
-The meter is read automatically once a day at around **04:57**, and the API returns the **reading timestamp**, not the usage date:
+水表每天 **04:57 左右**自动抄一次，接口返回的时间是**抄表时刻**，不是用水日期：
 
-- "Current reading / date" = the latest meter record. Example: a reading of 307.2 taken at 04:57 on 11-02 shows date 11-02
-- "Daily usage" = this reading minus the previous one (307.2 − 307.0 = 0.2 m³). That 0.2 m³ actually belongs to the **previous day (11-01)**, so the entity attributes report it separately:
+- 「本次抄表读数 / 日期」= 最近一条抄表记录。例：11-02 04:57 抄到 307.2，日期显示 11-02
+- 「日用水量」= 这条读数减去上一条（307.2 − 307.0 = 0.2 m³）。这 0.2 m³ 实际是**前一天（11-01）**的用水，所以实体属性里单独给出：
 
   ```
-  Daily usage = 0.2 m³
-    Usage date: 2026-11-01        ← which day the 0.2 belongs to
-    Reading time: 2026-11-02 04:57:48
-    Interval: prev day 04:57 → 2026-11-02 04:57
+  日用水量 = 0.2 m³
+    用水日期: 2026-11-01      ← 这 0.2 属于哪一天
+    抄表时间: 2026-11-02 04:57:48
+    统计区间: 前一日 04:57 → 2026-11-02 04:57
   ```
 
-- **Monthly usage** = last day-of-month reading − previous month's last-day reading. It only settles once the last day of the month has a reading, so the first days of a month are never counted as a full month
-- **"This year" / "Last year" entities**: `state` is the full-year total; attributes hold 12 entries (keys like `2025年1月`) plus a `monthly` quick view
+- **月度用量** = 本月最后一天的读数 − 上月最后一天的读数。只有当月最后一天的读数到位后才结算，月初不会把半天的用量当成整月
+- **「去年」「年度」实体**：`state` 是全年合计，属性里是 12 条明细（`2025年1月` 这种键名），外加一行 `逐月` 速览
 
-## Known limitations
+## 已知限制
 
-- The API is plain HTTP with zero authentication; treat `account` as a password and never share it publicly
-- Read-only — paying bills is not supported
-- Local brand icons (`brand/`) require Home Assistant **2026.3** or newer to display
-- Depends on the utility's web API and may break if it gets redesigned
+- 接口是明文 HTTP、零鉴权，`account` 基本等同密码，请勿公开
+- 只能读取，不能缴费
+- 本地品牌图标（`brand/` 目录）需要 Home Assistant **2025.3** 或更新版本才显示
+- 依赖水厂网页接口，若对方改版则可能失效
 
-## Versions
+## 版本
 
-Current version **2.3.0**; see [CHANGELOG.md](CHANGELOG.md) for details, one git tag per release.
+当前版本 **2.2.5**，完整改动见 [CHANGELOG.md](CHANGELOG.md)，每个版本对应一个 git tag。
 
-## License
+## 许可
 
 [MIT](LICENSE)
