@@ -1,6 +1,19 @@
 # 更新日志
 
-版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.3.0`。
+版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.4.0`。
+
+## 2.4.0 — 2026-12-12
+
+### 新增
+- **实体名中英双语**：20 个传感器的名字按界面语言显示——中文界面与旧版逐字一致，
+  英文界面显示英文名（Account balance / Daily usage / Current water price …），
+  **实体 ID 一个都没变**，历史数据与仪表盘不受影响。
+- 新增 `strings.json`（英文源）与 `translations/`（en + zh-Hans）。
+
+### 变更
+- 仓库更名 `Zenong_Water` → `Zenong-Water`，manifest 的 documentation /
+  issue_tracker 同步指向新地址；移除 manifest 中的 `homeassistant` 键
+  （hassfest 判定为非法键，最低版本要求由 `hacs.json` 承担）。
 
 ## 2.3.0 — 2026-12-08
 

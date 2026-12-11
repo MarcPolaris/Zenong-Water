@@ -1,6 +1,23 @@
-# 泽农供水 · Home Assistant 集成
+<div align="center">
+
+# 泽农供水
+
+**泽农供水微信服务号 · Home Assistant 集成**<br>
+**A Home Assistant integration for the Zenong Water utility**
+
+*余额 · 抄表读数 · 日 / 月 / 年用水量与水费 · 能源面板*
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong-Water)](https://github.com/MarcPolaris/Zenong-Water/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
 
 **简体中文** | [English](README.en.md)
+</div>
+
+---
 
 把水厂微信服务号的用水数据接进 Home Assistant：账户余额、应缴金额、抄表读数、日 / 月 / 年用水量与水费，并可直接用于能源面板的水表卡片。
 
@@ -8,11 +25,12 @@
 
 ## 功能
 
-- **15 个传感器实体**：余额、应缴、本次 / 上次抄表读数与日期、日用水量（含费用）、上月、年度、去年
+- **20 个传感器实体**：余额、应缴、本次 / 上次抄表读数与日期、日用水量、上次缴费（金额与时间）、账单缴费状态、当前水价、账户信息、上月、年度、去年
 - **「去年」「年度」两个实体**：值是全年合计，属性里是 12 个月的逐月明细，另有一行 `逐月` 速览
 - **口径与水厂账单一致**：月度用量按月末读数差计算，2024-08 起 23 期账单逐月核对，误差全部为 0
 - **支持长期统计**：日用水量带 `last_reset`，可在能源面板里按日 / 月 / 年查看
-- 轮询间隔可配（1~24 小时，默认 4 小时）
+- 轮询间隔可配（1~24 小时，默认 6 小时）
+- 实体名随界面语言切换：中文界面用中文名，英文界面用英文名（实体 ID 不变）
 
 ## 实体一览
 
@@ -30,13 +48,18 @@
 | 上月用水量 / 上月水费 | m³ / 元 | 上一个自然月 |
 | 年度用水量 / 年度水费 | m³ / 元 | 当年 1 月至今 |
 | 去年用水量 / 去年水费 | m³ / 元 | 去年全年合计，属性含 12 个月明细 |
+| 上次缴费金额 | 元 | 最近一次缴费，属性含缴费渠道（公众号微信等）与冲红状态 |
+| 上次缴费时间 | — | 最近一次缴费的时刻 |
+| 账单缴费状态 | — | 最新一期账单是否已缴（未缴费 / 已缴费），属性含账期、金额、水费流水号 |
+| 当前水价 | 元/m³ | 最近账单的实际单价（基本水费 ÷ 用水量），属性含计价方式、附加费、污水处理费 |
+| 账户信息 | — | 诊断类：户名、地址、营业网点、水表编号 |
 
 ## 安装
 
 ### 方式一：HACS
 
 1. HACS → 右上角菜单 → **自定义存储库**
-2. 地址填 `https://github.com/MarcPolaris/Zenong_Water`，类别选「集成」
+2. 地址填 `https://github.com/MarcPolaris/Zenong-Water`，类别选「集成」
 3. 在 HACS 里搜索「泽农供水」→ 下载
 4. 重启 Home Assistant
 
@@ -78,12 +101,12 @@
 
 - 接口是明文 HTTP、零鉴权，`account` 基本等同密码，请勿公开
 - 只能读取，不能缴费
-- 本地品牌图标（`brand/` 目录）需要 Home Assistant **2025.3** 或更新版本才显示
+- 本地品牌图标（`brand/` 目录）需要 Home Assistant **2026.3** 或更新版本才显示
 - 依赖水厂网页接口，若对方改版则可能失效
 
 ## 版本
 
-当前版本 **2.2.5**，完整改动见 [CHANGELOG.md](CHANGELOG.md)，每个版本对应一个 git tag。
+当前版本 **2.4.0**，完整改动见 [CHANGELOG.md](CHANGELOG.md)，每个版本对应一个 git tag。
 
 ## 许可
 
