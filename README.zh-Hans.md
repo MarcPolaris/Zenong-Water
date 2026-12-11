@@ -2,8 +2,8 @@
 
 # 泽农供水
 
-**A Home Assistant integration for the Zenong Water utility**<br>
-**泽农供水微信服务号 · Home Assistant 集成**
+**泽农供水微信服务号 · Home Assistant 集成**<br>
+**A Home Assistant integration for the Zenong Water utility**
 
 *余额 · 抄表读数 · 日 / 月 / 年用水量与水费 · 能源面板*
 
