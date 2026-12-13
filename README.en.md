@@ -7,12 +7,12 @@
 
 *Balance · Meter readings · Daily / monthly / yearly usage & fees · Energy panel ready*
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
 [![Version](https://img.shields.io/github/v/release/MarcPolaris/Zenong-Water)](https://github.com/MarcPolaris/Zenong-Water/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
+[![Open in Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
 
 [简体中文](README.md) | English
 </div>
@@ -55,20 +55,43 @@ Bring the water utility's WeChat service-account data into Home Assistant: accou
 
 ## Installation
 
-### Option 1: HACS
+**Marketplace (recommended)**
 
-1. HACS → top-right menu → **Custom repositories**
-2. Add `https://github.com/MarcPolaris/Zenong-Water`, category **Integration**
-3. Search for "Zenong Water" in HACS → Download
-4. Restart Home Assistant
+[![Open in Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MarcPolaris&repository=Zenong-Water&category=integration)
 
-### Option 2: Manual
+Home Assistant 2026.11 replaced HACS with the built-in **Marketplace**. This repository is not in the default catalog, so add it by link:
+
+1. **Settings → Marketplace → Add from link** (top right).
+2. Paste `https://github.com/MarcPolaris/Zenong-Water`. The content type is detected as **Integration**; pick it manually if the dialog asks.
+3. Open the repository and select **Install**.
+4. If Home Assistant asks for a restart, restart from the repair, then add the integration under **Settings → Devices & services**.
+
+Already on HACS? Nothing to do - HACS content and custom repositories are migrated automatically when Home Assistant upgrades to 2026.11 or newer.
+
+<details>
+<summary>Home Assistant 2026.10 and older (HACS)</summary>
+
+1. HACS → ⋮ → **Custom repositories** → add `https://github.com/MarcPolaris/Zenong-Water`, category **Integration**.
+2. Search for **Zenong Water** and install it.
+3. Restart Home Assistant.
+
+</details>
+
+**Manual**
 
 1. Copy the `custom_components/zenong_water` directory from this repo into `custom_components/` under your HA config directory
 2. Restart Home Assistant
 3. Settings → Devices & Services → Add Integration → search "Zenong Water"
 
-> Keep the directory name `zenong_water`. If a directory named `Zenong_Water` was deployed manually before, delete the old one first — having both causes a duplicate-domain load failure.
+> Keep the directory name `zenong_water`. If a directory named `Zenong_Water` was deployed manually before, delete the old one first - having both causes a duplicate-domain load failure. A manual install gets no update notifications.
+
+#### Updating
+
+The Marketplace creates an update entity for this repository. New versions show up under **Settings → Updates** together with their release notes; after updating an integration, restart Home Assistant to apply it.
+
+#### Removing
+
+Open the repository page in the Marketplace, select the three-dot menu → **Uninstall**. If the integration is still configured, remove its entry under **Settings → Devices & services** first, or use **Delete and uninstall**.
 
 ## Configuration
 
