@@ -8,10 +8,28 @@
           "account": "Account number (account)",
           "autoaccount": "Auto-payment account number (autoaccount)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Zenong Water",
+        "description": "The account {account} can no longer be read. Enter it again to keep the integration running.",
+        "data": {
+          "account": "Account number (account)",
+          "autoaccount": "Auto-payment account number (autoaccount)"
+        }
+      },
+      "reconfigure": {
+        "title": "Update Zenong Water account",
+        "description": "Change the account bound to this integration.",
+        "data": {
+          "account": "Account number (account)",
+          "autoaccount": "Auto-payment account number (autoaccount)"
+        }
       }
     },
     "error": {
-      "invalid_account": "Account and auto-payment account must not be empty"
+      "invalid_account": "No such account at the utility, or an account number is empty",
+      "cannot_connect": "Cannot reach the utility service, check your network and try again",
+      "unknown": "Unexpected response from the utility service"
     }
   },
   "options": {
