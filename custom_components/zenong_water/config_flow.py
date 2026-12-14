@@ -47,15 +47,19 @@ class ZenongWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        """获取选项流处理器 - 使用新的推荐方法"""
-        return ZenongWaterOptionsFlowHandler(config_entry)
+        """获取选项流处理器
 
-class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlowWithConfigEntry):
+        OptionsFlow 从 2024.10 起自己从 flow 上下文里取 config_entry，
+        构造函数不再需要（也不应该）传参数。
+        """
+        return ZenongWaterOptionsFlowHandler()
+
+class ZenongWaterOptionsFlowHandler(config_entries.OptionsFlow):
     """处理泽农供水选项流。
 
-    新版 HA（2024.10+）要求用 OptionsFlowWithConfigEntry 持有 config_entry；
-    旧的「子类构造函数接收 config_entry 参数」写法会直接 500
-    （"Server got itself in trouble"），配置向导打不开。
+    用 config_entries.OptionsFlow：OptionsFlowWithConfigEntry 已在内核标注
+    "being phased out",只在 custom integration 里做了兼容，不再推荐使用。
+    选项统一通过 self.config_entry 取（在 async_step_* 里可用）。
     """
 
     async def async_step_init(self, user_input=None):
