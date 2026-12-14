@@ -1,4 +1,4 @@
-"""Build a draft release body for Zenong_Water.
+"""Build a draft release body for Zenong-Water.
 
 Chinese notes come from CHANGELOG.md (source of truth). English headings are
 generated from conventional commits for the human reviewer to finish before

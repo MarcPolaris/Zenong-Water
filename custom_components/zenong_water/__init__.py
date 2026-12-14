@@ -209,13 +209,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
+    # 首轮先拿数据：失败时抛 ConfigEntryNotReady，由 HA 退避重试，
+    # 避免「集成装载成功但实体全是未知」；以后按设置的间隔自动刷新
+    await coordinator.async_config_entry_first_refresh()
+
     # 设置平台
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
-
-    # 首次刷新放后台，只刷一次（之前这里和 async_add_entities(..., True) 会各刷一次）
-    entry.async_create_background_task(
-        hass, coordinator.async_refresh(), f"{DOMAIN}_first_refresh"
-    )
 
     # 修改选项后自动重载，否则新间隔不会生效
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
