@@ -8,10 +8,28 @@
           "account": "户号 (account)",
           "autoaccount": "自动缴费账户号 (autoaccount)"
         }
+      },
+      "reauth_confirm": {
+        "title": "重新认证泽农供水",
+        "description": "账号 {account} 已读取不到数据，请重新输入户号信息。",
+        "data": {
+          "account": "户号 (account)",
+          "autoaccount": "自动缴费账户号 (autoaccount)"
+        }
+      },
+      "reconfigure": {
+        "title": "修改泽农供水账号",
+        "description": "更换这个集成绑定的户号。",
+        "data": {
+          "account": "户号 (account)",
+          "autoaccount": "自动缴费账户号 (autoaccount)"
+        }
       }
     },
     "error": {
-      "invalid_account": "户号与自动缴费账户号不能为空"
+      "invalid_account": "水厂查不到这个户号，或户号信息为空",
+      "cannot_connect": "连接不上水厂接口，请检查网络后重试",
+      "unknown": "水厂接口返回了无法识别的内容"
     }
   },
   "options": {
