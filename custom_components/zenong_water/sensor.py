@@ -71,12 +71,15 @@ class ZenongWaterSensorBase(CoordinatorEntity, SensorEntity):
     @property
     def device_info(self) -> DeviceInfo:
         """返回设备信息 - 让所有传感器关联到同一个设备"""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._config_entry.entry_id)},  # 使用配置条目ID作为设备标识符
-            manufacturer="北辰",
-            name="物联网水表",  # 设备名称
-            model="LXSY-15",
-        )
+        info = {
+            "identifiers": {(DOMAIN, self._config_entry.entry_id)},  # 使用配置条目ID作为设备标识符
+            "manufacturer": "泽农供水",
+            "name": "物联网水表",  # 设备名称
+        }
+        electronno = (self.coordinator.data or {}).get("electronno")
+        if electronno:
+            info["serial_number"] = str(electronno)
+        return DeviceInfo(**info)
 
     @property
     def available(self):
