@@ -129,7 +129,7 @@ Marketplace 会为本仓库创建一个 update 实体，新版本出现在**设�
 
 ## 版本
 
-当前版本 **2.4.0**，完整改动见 [CHANGELOG.md](CHANGELOG.md)，每个版本对应一个 git tag。
+当前版本 **2.4.3**，完整改动见 [CHANGELOG.md](CHANGELOG.md)，每个版本对应一个 git tag。
 
 ## 许可
 

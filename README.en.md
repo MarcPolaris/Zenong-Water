@@ -128,7 +128,7 @@ The meter is read automatically once a day at around **04:57**, and the API retu
 
 ## Versions
 
-Current version **2.4.0**; see [CHANGELOG.md](CHANGELOG.md) for details, one git tag per release.
+Current version **2.4.3**; see [CHANGELOG.md](CHANGELOG.md) for details, one git tag per release.
 
 ## License
 

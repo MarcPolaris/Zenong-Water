@@ -1,6 +1,20 @@
 # 更新日志
 
-版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.4.1`。
+版本号与 `manifest.json` 中的 `version` 一致，对应 git tag `v2.4.3`。
+
+## 2.4.3 — 2026-12-23
+
+### 修复
+- **设备信息修正**：制造商由「北辰」改为「泽农供水」，移除未核实的型号 `LXSY-15`，补充从接口 `electronno` 动态读取的序列号（水表编号）
+
+## 2.4.2 — 2026-12-14
+
+### 变更
+- 选项流改用 `config_entries.OptionsFlow`（`OptionsFlowWithConfigEntry` 已被 HA 内核标注逐步淘汰）
+
+### 新增
+- 配置向导填表时实时校验户号，填错立即提示
+- 补重新认证（`reauth`）与修改账户（`reconfigure`）流程，并同步中英文翻译
 
 ## 2.4.1 — 2026-12-14
 
